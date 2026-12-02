@@ -22,6 +22,10 @@ test -z "$(git status --porcelain)" || { echo "the working tree is not clean" >&
 git fetch -q origin
 test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || { echo "main differs from origin/main: push first" >&2; exit 1; }
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then echo "tag $TAG exists already" >&2; exit 1; fi
+# The version bump is committed before anything is tagged or pushed: release.sh checks the same two
+# files at the tag, but by then the tag is already on GitHub.
+grep -q "^HARNESS_VERSION=\"$TAG\"\$" install.sh || { echo "install.sh HARNESS_VERSION is not $TAG: bump the versions first" >&2; exit 1; }
+grep -q "\"version\": \"${TAG#v}\"" clients/claude-code/.claude-plugin/plugin.json || { echo "plugin.json version is not ${TAG#v}: bump the versions first" >&2; exit 1; }
 
 # 2. The docs name only commands and flags of the CLI this release was checked against.
 CLI=$(head -1 cli/commands.txt | sed -n 's/^# cli //p')
