@@ -5,6 +5,7 @@ allowed-tools:
   - Bash(ignitify task:get *)
   - Bash(ignitify task:validate *)
   - Bash(ignitify task:pack *)
+  - Bash(ignitify task:deploy * --check)
   - Bash(ignitify deployment:list *)
   - Bash(ignitify deployment:get *)
   - Bash(ignitify deployment:logs *)

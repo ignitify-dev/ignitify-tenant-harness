@@ -44,6 +44,7 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | Run `FAILED` at once, init message | `init()` threw | The first run after a boot fails with the init error. Fix `init()`. |
 | Run `FAILED`, `result exceeds max size` | The result is over the result limit | Return less; write big data to your own storage and return a link. |
 | Run `FAILED` after about `timeout_sec` | No sign of life within `timeout_sec` | Raise `run.timeout_sec` (plan cap: `ignitify whoami`) and deploy again, or pass `--timeout-sec` for one run, or use `duration: long` for long work. |
+| Run `FAILED`, `Wall-clock cap exceeded` | The run lived past its hard cap: `timeout_sec` × 10 or `timeout_sec` + 1 hour, whichever is less, even while it sends heartbeats | Split the work into shorter runs, or raise `run.timeout_sec` within the plan cap and deploy again. |
 | Task error `ECONNRESET` on one host | The host is not in `egress_allow` (a redirect to another host is also blocked) | Add the exact host; check `network.type` is not `none`. |
 | Every outbound call fails | `network.type: none` (the default) | Set `type: egress`. |
 | Node task error `fetch failed` and nothing more | Node's `fetch` puts the network reason in `err.cause` | Log or rethrow `err.cause.code`. `ECONNRESET`: host not in `egress_allow`. `EAI_AGAIN` or `ENOTFOUND`: the name did not resolve (a typo, or DNS trouble; if it repeats for a correct name, prepare a support report). |

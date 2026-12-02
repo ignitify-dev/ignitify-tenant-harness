@@ -49,7 +49,7 @@ One line per event, then how the run ended. Typical lines:
 | Claimed for start | A dispatcher took the run. |
 | Starting a new VM / Started on a running VM | Cold boot, or reuse of a warm or pinned VM. |
 | VM placed | The VM is up and the task starts. |
-| Back in the queue | A platform retry, with the attempt number and the cap. |
+| Back in the queue | A platform retry, with the reason (copying your code to the host, the host was busy, the run stopped before it finished, or its host was taken out of service), the attempt number and the cap. The run starts again from the beginning. |
 | Cancel requested / Cancelled | A stop, with who asked. |
 | Failed | The end, with the cause (class and one sentence). |
 | Succeeded | The end, with a result. |

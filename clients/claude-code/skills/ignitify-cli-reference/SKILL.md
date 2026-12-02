@@ -70,7 +70,7 @@ Checked against ignitify CLI 3.9.0; the harness needs 3.9.0 or newer. When the i
 | `integration:add` | `ignitify integration:add <name> --task <slug> [--yes \| --dry-run] [--dir <base-dir>]` | ask (with `--dry-run`: read) |
 | `schedule:list` | `ignitify schedule:list` | read |
 | `schedule:show` | `ignitify schedule:show <sch-id>` | read |
-| `schedule:preview` | `ignitify schedule:preview <cron> [--tz <zone>]` | read |
+| `schedule:preview` | `ignitify schedule:preview <cron> [--tz <zone>]` | read (writes nothing, but needs `schedules.write`) |
 | `schedule:create` | `ignitify schedule:create <task> --cron <expression> [--tz <zone>] [--payload <json>] [--preset <preset>] [--timeout-sec <n>] [--deadline-sec <n>] [--overlap skip\|allow]` | ask (starts a paid run at every slot) |
 | `schedule:update` | `ignitify schedule:update <sch-id> [--cron <expression>] [--tz <zone>] [--payload <json>] [--preset <preset>] [--timeout-sec <n>] [--deadline-sec <n>] [--overlap skip\|allow]` | ask (changes when and how paid runs start) |
 | `schedule:pause` | `ignitify schedule:pause <sch-id>` | ask |
@@ -97,6 +97,8 @@ Checked against ignitify CLI 3.9.0; the harness needs 3.9.0 or newer. When the i
 | `key:revoke` | `ignitify key:revoke <key-resource-id> [--yes]` | owner |
 
 `<axis>` is one of `compute`, `network`, `network_in`, `disk`, `scratch`, `runs`, `pin`, `build`.
+
+`notification:list --kind <kind>`: `<kind>` is one of `limit.reached`, `limit.near`, `runs.failing`, `callback.failing`, `schedule.missed`, `pin.lost`, `plan.changed`, `hook.refused`, `schedule.paused`. `--open` shows open alerts only (`limit.reached`, `runs.failing`, `callback.failing`, `hook.refused`, `schedule.paused`).
 
 Permissions (`ignitify permission:list`): `tasks.read`, `tasks.write`, `deployments.read`, `deployments.write`, `runs.read`, `runs.write`, `secrets.read`, `secrets.write`, `hooks.read`, `hooks.write`, `schedules.read`, `schedules.write`, `usage.read`. User and group names: 1 to 63 lower case letters, digits and `-`, starting with a letter or digit.
 

@@ -20,9 +20,11 @@ Read `ignitify-getting-started` first. Every command here is read-only.
 | Usage per day? | `ignitify usage:series --days 7` |
 | The raw lines for a spreadsheet? | `ignitify usage:export --period YYYY-MM --csv` (or `--json`; name exactly one) |
 
-`whoami` shows the plan name and version, then the entitlements: `max_tasks`, `max_running_vms`, `max_units`, `max_pinned_vms`, `max_warm_vms`, `max_secrets`, `max_webhooks`, the allowed presets, the scratch ceiling, the `may_…` capability lines, and the payload and result limits (`limits.max_payload_bytes`, `limits.max_result_bytes` in `--json`).
+`whoami` shows the plan name and version, then the entitlements: `max_tasks`, `max_running_vms`, `max_units`, `max_pinned_vms`, `max_warm_vms`, `max_secrets`, `max_webhooks`, `max_schedules`, the monthly allowances `max_compute_seconds_month` and `monthly_egress_bytes`, the allowed presets, the scratch ceiling, the `may_…` capability lines, and the payload and result limits (`limits.max_payload_bytes`, `limits.max_result_bytes` in `--json`).
 
 `quota` counts what you hold now (`used / max`) and the monthly allowances with their reset time. `usage` is the ledger for a calendar month.
+
+The inbox warns before a monthly allowance runs out: `limit.near` at 80 % of it, and the `limit.reached` alert when it refuses work. Read them with `ignitify notification:list --kind limit.near` (or `--kind limit.reached`). `--open` shows open alerts only, so it never lists `limit.near`.
 
 ## The limits that refuse work
 
@@ -32,7 +34,7 @@ Read `ignitify-getting-started` first. Every command here is read-only.
 | Units (only some plans) | at each run; a run uses its preset's weight | `API 429 run-unit-quota` |
 | Runs per window | at each run | `API 429 run-rate-quota` |
 | API requests per second | each request | `API 429 API request rate limit exceeded` |
-| Monthly allowance (for example compute: run and build seconds) | at each run, and at each deploy that needs a build | `Run refused — a monthly limit is reached` (`Deploy refused — …` for a deploy; a deploy that reuses an image is never refused) |
+| Monthly allowances: compute (run and build seconds) and outbound traffic (egress) | at each run, and at each deploy that needs a build (compute only); egress refuses only a run that can send traffic | `Run refused — a monthly limit is reached` (`Deploy refused — …` for a deploy; a deploy that reuses an image is never refused). A scheduled slot is skipped. The period starts at the paid billing period, or monthly from sign-up; `ignitify quota` shows when it resets |
 | Presets, max `timeout_sec`, scratch (`storage_mib`) | at deploy and at run | refused, never lowered for you. A stored value the plan no longer allows (after a plan change): `409 deployment-not-bootable` at run; fix `task.yaml` and deploy again |
 | Capabilities: outbound network, secrets, `duration: long`, `cardinality: continuous`, `state: across-runs`, pins, inbound network, webhooks, retries | each can be off for a plan; see the `may_…` lines of `ignitify whoami` | `API 403` or a refusal at deploy |
 | Payload and result size (same on every plan) | per run | payload: refused before the run; result: the run fails |
@@ -49,7 +51,7 @@ Choose the smallest preset that runs the work. If a run crashes with no error of
 
 | Axis | Unit | What grows it |
 | :-- | :-- | :-- |
-| `compute` | time | VM time of runs (counted when the VM closes). |
+| `compute` | time | VM time of runs (counted when the VM closes). Not the clock of the monthly compute allowance, which counts run and build seconds. |
 | `network` | bytes | Outbound traffic. |
 | `network_in` | bytes | Inbound traffic. |
 | `disk` | byte-hours | Stored images of deployments. |

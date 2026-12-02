@@ -1,4 +1,4 @@
-// Count down from N, one step per second, and send each step as a progress chunk.
+// Count down from N, one step per second, and send each step as a progress chunk (the platform keeps only the newest).
 // Payload: {"from": N} with 1 <= N <= 30. Result: {"counted": N}.
 // Network: none. Needs `interaction: continuous` in task.yaml for the chunks to reach the caller.
 use serde_json::{json, Value};

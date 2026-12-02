@@ -4,6 +4,8 @@ argument-hint: <what the task must do>
 allowed-tools:
   - Bash(ignitify task:validate *)
   - Bash(ignitify task:pack *)
+  - Bash(ignitify task:create * --local)
+  - Bash(ignitify task:deploy * --check)
   - Bash(ignitify whoami *)
   - Bash(ignitify help *)
 ---

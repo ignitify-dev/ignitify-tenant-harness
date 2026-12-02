@@ -17,12 +17,14 @@ A user key can also be refused by its permissions (403, below: "Access"). That i
 | `reason` | You see | Meaning and fix |
 | :-- | :-- | :-- |
 | `monthly-compute-quota` | `✗ Run refused — a monthly limit is reached (monthly-compute-quota).`, or `✗ Deploy refused — …` for a deploy that needs a build | The monthly compute allowance (run and build seconds) is used. A deploy of unchanged content (image reuse) is never refused. `ignitify quota` shows when it resets. While a payment has failed, it resets at the next paid renewal. |
+| `monthly-egress-quota` | `✗ Run refused — a monthly limit is reached (monthly-egress-quota).` | The monthly outbound traffic allowance is used. Only a run that can send traffic (`network.type` not `none`) is refused. `ignitify quota` shows when it resets. |
+| `task-quota`, `deployment-quota`, `image-store-quota`, `secret-quota`, `webhook-quota`, `schedule-quota`, `api-key-quota` | `Error: <sentence> [<reason>]` | The plan's count limit for that object is reached (`ignitify whoami`, `ignitify quota`). Delete one you no longer need (the user runs deletes), or a bigger plan. Paused schedules count. `deployment-rate-quota`: too many deploys in the window; wait. |
 | `concurrent-run-quota` | `Error: <sentence> [concurrent-run-quota]` (raw: `API 429: {… "reason":"concurrent-run-quota" …}`) | All run slots are in use. `limit` = allowed, `observed` = now. `--on-busy queue` does not wait for it. Wait, or cancel a run. |
 | `run-unit-quota` | `Error: <sentence> [run-unit-quota]` (raw: `API 429: {… "reason":"run-unit-quota" …}`) | The new run needs more units than are free. Each preset has a weight (`ignitify whoami`). Use a lighter preset or wait. |
 | `run-rate-quota` | `Error: <sentence> [run-rate-quota]` (raw: `API 429: {… "reason":"run-rate-quota", "window":"minute" …}`) | Too many runs started in the window. Wait for the window. |
 | `rate-limited` | `Error: <sentence> [rate-limited]` (raw: `API 429: {"error":"API request rate limit exceeded", …}`) | Too many API requests per second. Slow the script. |
 
-A webhook gets the same 429 and starts no run. A scheduled run waits and tries again for a limited time.
+A webhook gets the same 429 and starts no run. A scheduled run waits and tries again for a limited time only when run slots, units, the run rate or the pinned VM limit stop it. A spent monthly limit does not wait: that slot never runs, and the inbox gets `schedule.missed` ("the monthly compute limit is reached", or egress). A recurring schedule is not paused for it and runs again after the reset.
 
 ## Capability and declarations
 
@@ -58,7 +60,7 @@ A user key holds only the permissions of its user's groups. `ignitify whoami` sh
 | `Error: permission denied: this key needs the <permission> permission. Ask the owner to grant it to one of your groups.` | Reason `permission-denied`. The key is a user key and none of its groups grants `<permission>`. An AI client stops and tells the user which permission the command needs. The owner decides: `ignitify group:grant <group> <permission>`. Do not retry, and do not switch to another key. |
 | `Error: owner key required: only owner keys manage users, groups and keys. This is a user key.` | Reason `owner-required`. `user:*`, `group:*` and `key:*` need an owner key (from `ignitify login`). The tenant owner runs them; an AI client never does. |
 | `Error: user name "…" is not valid: use 1 to 63 lower case letters, digits and '-', starting with a letter or digit` (or `group name`) | A user or group name breaks the name rule. Checked before anything is sent. |
-| `Error: unknown permission "…"` | Not one of the 11 permissions. `ignitify permission:list`. |
+| `Error: unknown permission "…"` | Not one of the 13 permissions. `ignitify permission:list`. |
 | `key:create` exits 1: the server answered without the key (a replay of an earlier request) | The key exists but is not shown again. The owner revokes it (`ignitify key:revoke <key-id>`) and creates another. |
 
 ## Deploys and builds

@@ -48,6 +48,8 @@ The task must be deployed (`READY`). See `ignitify-deploy`.
 
 The platform retries only platform failures. A failure of your code is not retried.
 
+A host reboot or retirement stops the VM: the run goes back to the queue and starts again from the beginning, never from where it stopped. A reboot uses one attempt; on a plan with no retry the run ends `FAILED`, and you start it again. A retirement first lets the run finish, up to the longest timeout any plan sells plus one hour. A routine platform deploy does not touch a running run. For a long run, save finished work in your own storage as you go, so a restarted run can skip it.
+
 ## Do not start a run twice
 
 A `task:run` that fails with a network error or a timeout of the CLI call may still have started the run. Retry only with an idempotency key:
@@ -75,8 +77,9 @@ ignitify schedule:cancel <sch-id>
 
 - The time must be in the future (ISO 8601; `Z` means UTC). No run exists until it fires.
 - `--at` and `--wait` cannot go together.
-- A user key needs `schedules.write` for `--at` and for every schedule write (`schedules.read` to list or show), besides `runs.write` for `--at`; without it the command gets `permission denied`.
+- A user key needs `schedules.write` for `--at`, for every schedule write and for `schedule:preview` (`schedules.read` to list or show), besides `runs.write` for `--at`; without it the command gets `permission denied`.
 - After it fires, the schedule leaves `schedule:list` and the run shows in `run:list`.
+- It keeps the deployment chosen at submit (the newest, or `--deployment`). When it fires, it takes that deployment's stored settings with the flags you gave (`--on-busy` too), and every plan check runs again. If the deployment was deleted, the plan no longer allows the settings, or a monthly limit is spent, it never runs, and the inbox gets `schedule.missed` (`ignitify notification:list --kind schedule.missed`).
 - `schedule:cancel` asks first. Ask the user before you cancel.
 - In the task, a run started with `--at` has `ctx.run.schedule_id` and `ctx.run.scheduled_for` both empty, although `schedule:list` showed a `sch_…` id for it. Its key is `ctx.run.id`.
 
@@ -98,6 +101,7 @@ ignitify schedule:resume <sch-id>
 - `schedule:update` changes a schedule in place: only the flags you give change, and it keeps its id, its runs and its status (a paused schedule stays paused). A new `--cron` or `--tz` counts the next slot from now. `--payload` replaces the whole payload. Do not cancel and create a schedule to change it.
 - A resumed schedule fires from its next slot. It does not catch up the slots it missed.
 - The platform pauses a schedule after too many missed slots in a row, or when the plan no longer allows what it runs. `schedule:show` says why in plain words. Fix the cause, then ask the user before `schedule:resume`. If the plan does not include recurring schedules, the resume is refused: the user changes plan first.
+- A slot that a spent monthly limit (compute or egress) stops does not run and does not count toward the pause: the inbox gets `schedule.missed`, and the schedule runs again after the reset (`ignitify quota`).
 - The plan limits how many recurring schedules a tenant holds (`whoami`, `max_schedules`). One more is refused with `schedule-quota`.
 - Never put a secret in a payload. The task reads secrets through `ctx.secrets`.
 - The task reads its slot in `ctx.run`: `schedule_id` (the `sch_…` id) and `scheduled_for` (the slot time, UTC). When the task writes to another system, key the write on `(schedule_id, scheduled_for)` or on `ctx.run.id`, so one slot writes once (see `ignitify-task-authoring`, the `ctx` table).

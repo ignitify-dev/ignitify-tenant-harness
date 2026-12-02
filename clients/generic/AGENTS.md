@@ -7,8 +7,8 @@ Knowledge: the Ignitify skills are in `.ignitify-harness/skills/` (one folder pe
 
 Rules:
 - Needs ignitify CLI 3.9.0 or newer. Run `ignitify whoami` first and read its "This Key" block: user `owner` means full access; a user name means only the permissions listed (best: a read-only user, see `ignitify-getting-started`). Either way, read freely and ask the user before any write.
-- Safe to run: `ignitify whoami`, `ignitify quota`, `ignitify usage`, `ignitify permission:list`, and the `:list`, `:get`, `run:logs`, `run:timeline`, `run:failures`, `deployment:logs`, `task:validate`, `task:pack` commands (not the `user:`, `group:` or `key:` ones). Add `--json` when you parse output.
-- Ask first: `task:create` (without `--local`), `task:deploy` (without `--check`), `task:run`, `run:cancel`, `schedule:cancel`, `integration:add` (without `--dry-run`).
+- Safe to run: `ignitify whoami`, `ignitify quota`, `ignitify usage`, `ignitify permission:list`, and the `:list`, `:get`, `run:logs`, `run:timeline`, `run:failures`, `deployment:logs`, `schedule:show`, `schedule:preview`, `task:validate`, `task:pack` commands (not the `user:`, `group:` or `key:` ones). Add `--json` when you parse output.
+- Ask first: `task:create` (without `--local`), `task:deploy` (without `--check`), `task:run`, `run:cancel`, `schedule:create`, `schedule:update`, `schedule:pause`, `schedule:resume`, `schedule:cancel`, `integration:add` (without `--dry-run`).
 - Retry a `task:run` only with the same `--idempotency-key` and a pinned `--deployment` from the first try; without a key, check `ignitify run:list --task-name <slug>` first.
 - Never run: any `:delete` command, `secret:set`, `secret:delete`, `hook:create`, `notify:set`, `login`, `logout`, or any `user:*`, `group:*`, `key:*` command (owner only). Give the user the command instead. On `permission denied: this key needs the <permission> permission`, stop and tell the user to ask the owner to grant it to your group.
 - Never pass `--yes` or `-y` on your own. Never print, store, change or ask for a secret value or `IGNITIFY_API_KEY`. Never read `~/.config/ignitify/credentials.json` or a key file.

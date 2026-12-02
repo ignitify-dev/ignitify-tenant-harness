@@ -27,6 +27,8 @@
       "Bash(ignitify vm:get *)",
       "Bash(ignitify secret:list *)",
       "Bash(ignitify schedule:list *)",
+      "Bash(ignitify schedule:show *)",
+      "Bash(ignitify schedule:preview *)",
       "Bash(ignitify hook:list *)"
     ],
     "ask": [
@@ -34,6 +36,10 @@
       "Bash(ignitify task:deploy *)",
       "Bash(ignitify task:run *)",
       "Bash(ignitify run:cancel *)",
+      "Bash(ignitify schedule:create *)",
+      "Bash(ignitify schedule:update *)",
+      "Bash(ignitify schedule:pause *)",
+      "Bash(ignitify schedule:resume *)",
       "Bash(ignitify schedule:cancel *)",
       "Bash(ignitify integration:add *)"
     ],

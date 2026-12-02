@@ -41,7 +41,7 @@ The **only** interface for you is the `ignitify` CLI. Do not call the HTTP API d
 These rules apply to every Ignitify skill.
 
 1. **The key decides what you can do.** The CLI uses `IGNITIFY_API_KEY` when it is set, else the key of `ignitify login`. Run `ignitify whoami` and read the "This Key" block. User `owner` (or no "This Key" block): an owner key, full access; act as if every write costs money and cannot be undone. A user name: a user key, limited to the permissions listed; the platform refuses the rest with `permission denied` (see `ignitify-troubleshooting`). With either key, follow the rules below.
-2. **Read freely, write with consent.** Read commands (`*:list`, `*:get`, `run:logs`, `run:timeline`, `run:failures`, `whoami`, `quota`, `usage`, `permission:list`) are safe, except the access commands of rule 3. Ask the user before `task:create`, `task:deploy`, `task:run`, `run:cancel`, `schedule:cancel` and `integration:add`.
+2. **Read freely, write with consent.** Read commands (`*:list`, `*:get`, `run:logs`, `run:timeline`, `run:failures`, `schedule:show`, `schedule:preview`, `whoami`, `quota`, `usage`, `permission:list`) are safe, except the access commands of rule 3. Ask the user before `task:create`, `task:deploy`, `task:run`, `run:cancel`, `schedule:create`, `schedule:update`, `schedule:pause`, `schedule:resume`, `schedule:cancel` and `integration:add`.
 3. **Never run these yourself:** any `:delete` command, `secret:set`, `secret:delete`, `hook:create`, `notify:set`, `login`, `logout`, and every access command: `user:*`, `group:*`, `key:*` (also `user:list`, `group:list`, `key:list`). Give the user the exact command and let them run it. `hook:create` prints a webhook secret once, and `key:create` prints a key once; they must not go into your context.
 4. **Never pass `--yes` or `-y`** unless the user asked for that exact command. `--force` unlocks a refusal; it is not a confirmation.
 5. **Secrets stay out of your context.** Never print, echo or store a secret value. Never put a value on a command line. Never read `~/.config/ignitify/credentials.json` (or `$XDG_CONFIG_HOME/ignitify/`) or a key file the owner made with `key:create --out`. Never print, change or unset `IGNITIFY_API_KEY`, and never run `env` or `printenv`.
@@ -54,7 +54,7 @@ These rules apply to every Ignitify skill.
 **Best: a read-only user key for the AI client.** The tenant owner runs these commands, not the AI client. They need an owner key (from `ignitify login`); a user key gets `owner key required`.
 
 ```sh
-ignitify permission:list    # the 11 permissions and what each allows; needs no key
+ignitify permission:list    # the 13 permissions and what each allows; needs no key
 ignitify group:create readers --permissions tasks.read,deployments.read,runs.read,schedules.read,secrets.read,hooks.read,usage.read
 ignitify user:create ai-assistant
 ignitify group:add-user readers ai-assistant

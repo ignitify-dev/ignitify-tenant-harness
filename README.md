@@ -55,7 +55,7 @@ Copy `skills/` into the skills folder of your client, and the block in `clients/
 **Give your AI client its own read-only key.** With your own key (`ignitify login`), the client can do anything you can do: deploy, run (which uses your plan and costs compute), cancel and delete. As the tenant owner, make a user in a read-only group and give that user's key to the client:
 
 ```sh
-ignitify permission:list    # the 11 permissions and what each allows
+ignitify permission:list    # the 13 permissions and what each allows
 ignitify group:create readers --permissions tasks.read,deployments.read,runs.read,schedules.read,secrets.read,hooks.read,usage.read
 ignitify user:create ai-assistant
 ignitify group:add-user readers ai-assistant
@@ -64,7 +64,7 @@ ignitify key:create --user ai-assistant --label laptop --out ~/ignitify-ai-assis
 
 - `key:create --out` writes the key to a new file (mode 0600) and prints only the key id. Run these commands yourself: they need an owner key, and the AI client must never run `user:*`, `group:*` or `key:*`, nor read the key file.
 - Put the key in the AI client's environment only, as `IGNITIFY_API_KEY`, when you start the client: for example `IGNITIFY_API_KEY="$(cat ~/ignitify-ai-assistant.key)" claude`. Not in your shell profile, a project file or a settings file the client can read.
-- With this key the platform refuses every write with `permission denied: this key needs the <permission> permission`. `ignitify whoami` shows the key's user, groups and permissions in its "This Key" block. To allow more, grant it: `ignitify group:grant readers runs.write`. Read the notes of `ignitify permission:list` first: `tasks.write` can delete deployments and runs, `deployments.write` with `runs.write` can read secret values in practice, and `hooks.write` can start runs.
+- With this key the platform refuses every write with `permission denied: this key needs the <permission> permission`. `ignitify whoami` shows the key's user, groups and permissions in its "This Key" block. To allow more, grant it: `ignitify group:grant readers runs.write`. Read the notes of `ignitify permission:list` first: `tasks.write` can delete deployments and runs, `deployments.write` with `runs.write` can read secret values in practice, `hooks.write` can start runs, and `schedules.write` can make a schedule that starts runs later and stays live after the key is revoked.
 - The lock holds only while your owner key is out of the client's reach. On a machine where you are signed in with `ignitify login`, a client that unsets `IGNITIFY_API_KEY` falls back to your saved login. For a hard lock, run the client where no owner login is saved (another OS user, a container or a VM).
 - To end the client's access: `ignitify key:list --user ai-assistant`, then `ignitify key:revoke <key-id>`.
 

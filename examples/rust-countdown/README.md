@@ -1,6 +1,6 @@
 # rust-countdown
 
-A Rust task that streams progress with `ctx.chunk()`. Rust tasks carry the Ignitify runtime client in an `ignitify/` folder, so this example holds only the files you write. Create the rest with the CLI:
+A Rust task that sends progress with `ctx.chunk()`. The platform keeps only the newest chunk (about one a second) and sends it before the result. Rust tasks carry the Ignitify runtime client in an `ignitify/` folder, so this example holds only the files you write. Create the rest with the CLI:
 
 ```sh
 ignitify task:create rust-countdown --lang rust --local --dir my-tasks   # writes src/main.rs, Cargo.toml, Cargo.lock, ignitify/

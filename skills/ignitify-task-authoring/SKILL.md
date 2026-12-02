@@ -45,7 +45,7 @@ The `ctx` object:
 | Member (node/python/rust; Go uses capitals) | What it does |
 | :-- | :-- |
 | `ctx.secrets` | The run's secrets by name. Only names declared in `secrets:` are there. |
-| `ctx.chunk(data)` | Sends a progress update before the result. It reaches the caller only with `interaction: continuous`. A new chunk replaces the last one; read it with `ignitify run:get <run-id> --full`. |
+| `ctx.chunk(data)` | Sends a progress update before the result. It reaches the caller only with `interaction: continuous`. Only the newest chunk is kept: a fast stream is merged to about one chunk a second (never refused for its speed), and the newest chunk is sent before the result. Read it with `ignitify run:get <run-id> --full`. |
 | `ctx.ready()` | Says "my inbound listener is up". Required for `network.type: bidirectional`. |
 | `ctx.metric(name, value, type, attrs)` | Records a task metric (`counter` by default). The platform keeps 100 per run. |
 | `ctx.callback` | This run's inbound callback (`url` and `verify(rawBody, signature)`), or none. `verify` returns a boolean. |
@@ -81,11 +81,11 @@ You declare what the task is. The platform derives how to run it. Every field is
 | Field | Values (default first) | Effect |
 | :-- | :-- | :-- |
 | `cardinality` | `one`, `many`, `continuous` | `one`: a new VM per run, torn down after. `many`: warm VM reused between runs. `continuous`: a resident VM. |
-| `duration` | `short`, `long` | `long` sends heartbeats so the run can live past `timeout_sec`, up to a platform cap. `unbounded` is refused today. |
-| `state` | `independent`, `across-runs` | `independent`: each run gets a new task process and an empty scratch drive. `across-runs`: the next run of the same task on a warm VM can get the last run's process, its memory and its scratch files; best-effort, one run after another (warning: no snapshot). Needs `many` or `continuous`. `across-crashes` is refused today. |
-| `interaction` | `boundary-only`, `continuous` | `continuous` streams `ctx.chunk()` to the caller. |
+| `duration` | `short`, `long` | `long` sends heartbeats so the run can live past `timeout_sec`, up to a wall-clock cap of `timeout_sec` × 10 or `timeout_sec` + 1 hour, whichever is less. `unbounded` is refused: every run has a time limit. |
+| `state` | `independent`, `across-runs` | `independent`: each run gets a new task process and an empty scratch drive. `across-runs`: the next run of the same task on a warm VM can get the last run's process, its memory and its scratch files; best-effort, one run after another (warning: no snapshot). Needs `many` or `continuous`. `across-crashes` is refused: a crash or a host reboot loses the VM, so keep durable state in your own storage. |
+| `interaction` | `boundary-only`, `continuous` | `continuous` streams `ctx.chunk()` to the caller (the newest chunk, about one a second). |
 | `storage_mib` | the preset default | Scratch disk in MiB (`HOME` and the work directory: the place to write files). Wiped at teardown, and emptied after each `independent` run. Less than the default is raised (a note says so). More than the plan limit is refused. |
-| `residency` | `auto`, `pinned` | `pinned` keeps the VM until `vm:delete --force` or a delete of its deployment. A host restart loses the pin; the next run pins again. Needs `many` or `continuous` and a plan that allows pins. |
+| `residency` | `auto`, `pinned` | `pinned` keeps the VM until `vm:delete --force` or a delete of its deployment. A host restart loses the pin: `ignitify vm:list --pinned` shows it as lost and the inbox gets a `pin.lost` notice; the next run pins again. Needs `many` or `continuous` and a plan that allows pins. |
 | `on_busy` | `queue`, `reject` | What a run of the deployment does when it cannot start at once: wait for room, or fail at once. `task:run --on-busy` overrides it for one run. Not part of the nature. |
 | `network` | object, below | |
 
