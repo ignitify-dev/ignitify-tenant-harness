@@ -16,7 +16,7 @@ A user key can also be refused by its permissions (403, below: "Access"). That i
 
 | `reason` | You see | Meaning and fix |
 | :-- | :-- | :-- |
-| `monthly-compute-quota` | `✗ Run refused — a monthly limit is reached (monthly-compute-quota).` | The monthly allowance is used. `ignitify quota` shows when it resets. While a payment has failed, it resets at the next paid renewal. |
+| `monthly-compute-quota` | `✗ Run refused — a monthly limit is reached (monthly-compute-quota).`, or `✗ Deploy refused — …` for a deploy that needs a build | The monthly compute allowance (run and build seconds) is used. A deploy of unchanged content (image reuse) is never refused. `ignitify quota` shows when it resets. While a payment has failed, it resets at the next paid renewal. |
 | `concurrent-run-quota` | `Error: <sentence> [concurrent-run-quota]` (raw: `API 429: {… "reason":"concurrent-run-quota" …}`) | All run slots are in use. `limit` = allowed, `observed` = now. `--on-busy queue` does not wait for it. Wait, or cancel a run. |
 | `run-unit-quota` | `Error: <sentence> [run-unit-quota]` (raw: `API 429: {… "reason":"run-unit-quota" …}`) | The new run needs more units than are free. Each preset has a weight (`ignitify whoami`). Use a lighter preset or wait. |
 | `run-rate-quota` | `Error: <sentence> [run-rate-quota]` (raw: `API 429: {… "reason":"run-rate-quota", "window":"minute" …}`) | Too many runs started in the window. Wait for the window. |

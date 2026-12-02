@@ -59,7 +59,7 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | `Error: … [run-unit-quota]` | Units full | A lighter preset, or wait. |
 | `Error: … [run-rate-quota]` | Too many runs in the window | Wait for the window. |
 | `Error: … [rate-limited]` | A script sends too fast | Slow down. |
-| `Run refused — a monthly limit is reached` | The monthly allowance is used | `ignitify quota` shows the reset time. |
+| `Run refused — a monthly limit is reached` or `Deploy refused — a monthly limit is reached` | The monthly allowance is used (compute counts run and build seconds) | `ignitify quota` shows the reset time. |
 | `Error: API 403 … not included in your current tier` | The plan lacks a capability | `ignitify whoami`, the `may_…` lines. |
 | `Error: API 401` | The key is wrong, revoked or expired (90 days without use) | The user runs `ignitify login`. |
 | `Not signed in.` | No saved key and no `IGNITIFY_API_KEY` | The user runs `ignitify login`. |
