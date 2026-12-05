@@ -81,7 +81,7 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 
 Collect, and never include a key or a secret value:
 
-- `ignitify --version` (both lines);
+- `ignitify --version` (both lines), or `ignitify --version --json`;
 - the command, the full `Error:` line, and the `server trace id`;
 - for a run: `ignitify run:get <run-id> --json` and `ignitify run:timeline <run-id>`;
 - for a build: `ignitify deployment:get <deployment-id>`;

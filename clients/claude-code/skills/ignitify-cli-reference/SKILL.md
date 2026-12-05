@@ -6,7 +6,7 @@ license: Apache-2.0
 
 # CLI reference
 
-Checked against ignitify CLI 3.9.0; the harness needs 3.9.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
+Checked against ignitify CLI 3.10.0; the harness needs 3.10.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
 
 ## Rules for every command
 
@@ -32,7 +32,7 @@ Checked against ignitify CLI 3.9.0; the harness needs 3.9.0 or newer. When the i
 | Command | Synopsis | Who |
 | :-- | :-- | :-- |
 | `help` | `ignitify help [<command>]` | read |
-| `--version` | `ignitify --version` | read |
+| `--version` | `ignitify --version [--json]` | read |
 | `login` | `ignitify login [--name <label>] [--no-browser]` | user |
 | `logout` | `ignitify logout` | user |
 | `whoami` | `ignitify whoami` | read |
