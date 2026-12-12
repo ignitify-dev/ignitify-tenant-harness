@@ -14,6 +14,14 @@ Read `ignitify-getting-started` first for the safety rules.
 
 - The folder goes under `--dir`, else `$IGNITIFY_TASKS_DIR`, else `./tasks`. The folder name must equal `slug`.
 - Go and Rust tasks get the runtime client in an `ignitify/` folder. Do not edit it and do not write it by hand: always scaffold Go and Rust.
+- To refresh `ignitify/` in an existing Go or Rust task (for example after a CLI fix), replace the folder with the one from a new local scaffold. Keep the task's own `go.mod`, `go.sum`, `Cargo.toml` and `Cargo.lock`. For a Go task in `tasks/my-task` (use `--lang rust` for a Rust task):
+  ```sh
+  rm -rf /tmp/ignitify-client
+  ignitify task:create client-refresh --lang go --local --dir /tmp/ignitify-client
+  rm -rf tasks/my-task/ignitify
+  cp -R /tmp/ignitify-client/client-refresh/ignitify tasks/my-task/
+  ```
+  Then deploy again (ask the user first). A deployed task keeps the client it was built with until you deploy again. Go and Rust tasks that read secrets need the `ignitify/` client from CLI 3.10.1 or later. An older client reads empty secrets, with no error.
 - Without `--local`, `task:create` also registers the slug on the server. The slug stays registered: after a delete, `task:create` with it brings the same task back (`revived: true`). Ask the user first.
 - Starter `task.yaml` files and small working examples for each runtime: https://github.com/ignitify-dev/ignitify-tenant-harness (folders `templates/task-yaml/` and `examples/`).
 
@@ -49,7 +57,7 @@ The `ctx` object:
 | `ctx.ready()` | Says "my inbound listener is up". Required for `network.type: bidirectional`. |
 | `ctx.metric(name, value, type, attrs)` | Records a task metric (`counter` by default). The platform keeps 100 per run. |
 | `ctx.callback` | This run's inbound callback (`url` and `verify(rawBody, signature)`), or none. `verify` returns a boolean. |
-| `ctx.run` | The run this call serves: `id` (the `run_…` id), `schedule_id` and `scheduled_for` (the slot, UTC ISO 8601). The two schedule fields are empty (null / `None` / `""`) when no recurring schedule started the run, also for `task:run --at`. Go: `ctx.Run.ID`, `.ScheduleID`, `.ScheduledFor`. Go and Rust need the `ignitify/` client from CLI 3.5.0 or later (re-scaffold or copy `ignitify/`). Use `id`, or the pair `schedule_id` + `scheduled_for`, as the idempotency key for writes to other systems. |
+| `ctx.run` | The run this call serves: `id` (the `run_…` id), `schedule_id` and `scheduled_for` (the slot, UTC ISO 8601). The two schedule fields are empty (null / `None` / `""`) when no recurring schedule started the run, also for `task:run --at`. Go: `ctx.Run.ID`, `.ScheduleID`, `.ScheduledFor`. Go and Rust need the `ignitify/` client from CLI 3.5.0 or later (refresh `ignitify/`, see "Start from the scaffold"). Use `id`, or the pair `schedule_id` + `scheduled_for`, as the idempotency key for writes to other systems. |
 
 Console output goes to `ignitify run:logs`. In Node, print objects with `JSON.stringify`, or they show as `[object Object]`.
 

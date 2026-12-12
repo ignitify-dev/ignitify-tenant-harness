@@ -30,6 +30,8 @@ Read `ignitify-getting-started` first. You handle secret NAMES. The user handles
 
    The run gets only the names that `task.yaml` declares. A secret is per tenant: every task that declares the name reads the same value.
 
+   Go and Rust read secrets only with the `ignitify/` client from CLI 3.10.1 or later. An older client reads empty secrets, with no error. To refresh it, see `ignitify-task-authoring` ("Start from the scaffold").
+
 ## Check
 
 - `ignitify secret:list` shows the names and update times. It is safe to run.

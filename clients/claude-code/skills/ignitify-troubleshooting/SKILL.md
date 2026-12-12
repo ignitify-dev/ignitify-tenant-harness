@@ -50,6 +50,7 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | Node task error `fetch failed` and nothing more | Node's `fetch` puts the network reason in `err.cause` | Log or rethrow `err.cause.code`. `ECONNRESET`: host not in `egress_allow`. `EAI_AGAIN` or `ENOTFOUND`: the name did not resolve (a typo, or DNS trouble; if it repeats for a correct name, prepare a support report). |
 | Run `FAILED`, a declared secret has no value | `secret:set` was never run for that name | Compare `secrets:` with `ignitify secret:list`. The user sets the value. |
 | A secret reads as empty or missing in code | The name is not in `secrets:` in `task.yaml` | Declare it; only declared names reach `ctx.secrets`. |
+| Go or Rust: every secret reads as empty, and `secrets:` and `secret:list` are right | The task's `ignitify/` client is from CLI 3.10.0 or older | Refresh `ignitify/` (`ignitify-task-authoring`, "Start from the scaffold"), then deploy again with the user's consent. |
 | Bidirectional run fails, no public URL | `ctx.ready()` never called, or the task listens on another port | Call `ctx.ready()` after listen; `inbound_port` must equal the port in code. |
 | Public URL answers 404 | The path is not in `inbound_routes` | Add a `prefix` or `path`. Prefixes are case-sensitive. |
 | Crash or kill with no error of yours | Possibly: memory too small for the work | Try a bigger `run.preset` your plan allows, then deploy again: a run uses the deployed preset. |
