@@ -1,6 +1,6 @@
 ---
 name: ignitify-limits-and-cost
-description: Explain Ignitify plans (tiers), limits, presets and usage - whoami, quota, usage, usage:series and usage:export; run slots, units and preset weights; payload and result size; monthly allowances; what makes a task cost more. Use it when the user asks what the plan allows, why a run was refused for a limit, which preset to choose, or what they used this month.
+description: Explain Ignitify plans (tiers), limits, presets and usage - whoami, quota, usage, usage:series and usage:export; run slots, units and preset weights; payload and result size; monthly allowances; pay as you go with credits (the 402 credit refusals, the OK, Low and Out of credits states); what makes a task cost more. Use it when the user asks what the plan allows, why a run was refused for a limit or for credits, which preset to choose, or what they used this month.
 license: Apache-2.0
 ---
 
@@ -19,12 +19,29 @@ Read `ignitify-getting-started` first. Every command here is read-only.
 | What did I use this month, by axis? | `ignitify usage` (`--period YYYY-MM`, `--axis`, `--runs`, `--vms`) |
 | Usage per day? | `ignitify usage:series --days 7` |
 | The raw lines for a spreadsheet? | `ignitify usage:export --period YYYY-MM --csv` (or `--json`; name exactly one) |
+| Plan or pay as you go? Credit notices? | `ignitify whoami` (tier `payg` = pay as you go), `ignitify notification:list --kind credit.empty` (see "Pay as you go (credits)") |
 
 `whoami` shows the plan name and version, then the entitlements: `max_tasks`, `max_running_vms`, `max_units`, `max_pinned_vms`, `max_warm_vms`, `max_secrets`, `max_webhooks`, `max_schedules`, the monthly allowances `max_compute_seconds_month` and `monthly_egress_bytes`, the allowed presets, the scratch ceiling, the `may_…` capability lines, and the payload and result limits (`limits.max_payload_bytes`, `limits.max_result_bytes` in `--json`).
 
 `quota` counts what you hold now (`used / max`) and the monthly allowances with their reset time. `usage` is the ledger for a calendar month.
 
 The inbox warns before a monthly allowance runs out: `limit.near` at 80 % of it, and the `limit.reached` alert when it refuses work. Read them with `ignitify notification:list --kind limit.near` (or `--kind limit.reached`). `--open` shows open alerts only, so it never lists `limit.near`.
+
+## Pay as you go (credits)
+
+A workspace pays in one of two ways: a monthly plan, or pay as you go with credits. Never both at the same time.
+
+- **How to tell.** `ignitify whoami` shows the tier `payg` for pay as you go. In `--json`, `policy.prepaid` is `true`.
+- **What uses credits.** A run uses credits for its run time, at the rate of its preset. A build of the task's code uses credits for its build time. The rates and the credit packs are on https://ignitify.dev/pricing. Never quote a rate, a pack or a price from memory.
+- **Credits do not expire.** They belong to the workspace. Credits bought before a plan are kept, and are not used while the plan runs. When a plan ends with credits left, the workspace moves to pay as you go.
+- **The limits still apply.** The tier `payg` has limits like a plan: run slots, presets, `timeout_sec`, and the monthly compute and egress allowances. `ignitify whoami` and `ignitify quota` show them.
+- **Three states:** OK, Low and Out of credits. Out of credits has two steps.
+  - **Low:** work goes on. The inbox gets `credit.low`.
+  - **Out of credits, first step:** a new run and a deploy that needs a build are refused with `402` (`[credit-exhausted]`, or `[no-credit-yet]` before the first purchase). A deploy that reuses a built image is not refused. A scheduled slot does not run (`schedule.missed`, "there was no credit to run it"). Runs that are running go on. The inbox gets the `credit.empty` alert.
+  - **Out of credits, second step (stopped):** when the workspace owes more than a small overdraft, or after a payment is taken back, running runs are stopped too (`CANCELLED`, "Stopped: credit ran out") and recurring schedules are paused (`pause_reason` `credit-exhausted`). The inbox gets the `credit.stopped` alert. Nothing is deleted.
+- **After a purchase** the inbox gets `credit.added`. New runs are accepted again, and the schedules paused for credits resume by themselves. Do not run `schedule:resume` for them.
+- **Read the notices:** `ignitify notification:list --kind credit.low` (also `credit.empty`, `credit.stopped`, `credit.added`), or `ignitify notification:list --open` for the open alerts.
+- **Only the owner adds credits,** on the Billing page of the web app. The `402` error line prints the link. An AI client never buys credits and never changes billing (rule 9 of `ignitify-getting-started`).
 
 ## The limits that refuse work
 
@@ -37,6 +54,7 @@ The inbox warns before a monthly allowance runs out: `limit.near` at 80 % of it,
 | Monthly allowances: compute (run and build seconds) and outbound traffic (egress) | at each run, and at each deploy that needs a build (compute only); egress refuses only a run that can send traffic | `Run refused — a monthly limit is reached` (`Deploy refused — …` for a deploy; a deploy that reuses an image is never refused). A scheduled slot is skipped. The period starts at the paid billing period, or monthly from sign-up; `ignitify quota` shows when it resets |
 | Presets, max `timeout_sec`, scratch (`storage_mib`) | at deploy and at run | refused, never lowered for you. A stored value the plan no longer allows (after a plan change): `409 deployment-not-bootable` at run; fix `task.yaml` and deploy again |
 | Capabilities: outbound network, secrets, `duration: long`, `cardinality: continuous`, `state: across-runs`, pins, inbound network, webhooks, retries | each can be off for a plan; see the `may_…` lines of `ignitify whoami` | `API 403` or a refusal at deploy |
+| Credits (pay as you go only) | at each run, and at each deploy that needs a build | `402` with `[credit-exhausted]` or `[no-credit-yet]`. No wait frees it; only a purchase of credits does. See "Pay as you go (credits)" |
 | Payload and result size (same on every plan) | per run | payload: refused before the run; result: the run fails |
 
 Details of each refusal: the `ignitify-troubleshooting` skill.

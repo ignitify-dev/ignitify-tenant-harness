@@ -17,7 +17,7 @@ Start with skills/ignitify-getting-started/SKILL.md. The installed CLI is the au
 - [Troubleshooting](skills/ignitify-troubleshooting/SKILL.md): diagnosis flow, failure patterns, before contacting support
 - [Error catalogue](skills/ignitify-troubleshooting/errors.md): every tenant error line (limits, access, idempotency, builds), meaning and fix
 - [Support report template](skills/ignitify-troubleshooting/support-report.md)
-- [Limits and cost](skills/ignitify-limits-and-cost/SKILL.md): whoami, quota, usage, presets, what costs more
+- [Limits and cost](skills/ignitify-limits-and-cost/SKILL.md): whoami, quota, usage, presets, what costs more, credits (pay as you go)
 - [CLI reference](skills/ignitify-cli-reference/SKILL.md): every command (with access control), flag, exit code, and who may run it
 
 ## Prompts

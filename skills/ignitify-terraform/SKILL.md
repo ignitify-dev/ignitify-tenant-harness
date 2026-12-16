@@ -119,6 +119,7 @@ For an object that already exists, the user runs `terraform import <address> <im
 | Read runs, logs, usage, quota | `ignitify-observe`, `ignitify-limits-and-cost` |
 | A one-time change, a quick look, a rollback | the CLI: `ignitify deployment:list`, `deployment:delete` (the user runs a delete) |
 | A failed apply that names a deployment to delete | `ignitify deployment:delete <id>` (the user runs it) |
+| An apply that deploys fails with `402` (`reason: credit-exhausted` or `no-credit-yet`) | The workspace is out of credits (pay as you go). See `ignitify-troubleshooting`. Only the owner adds credits, on the Billing page |
 
 The CLI is also how you find the facts the configuration needs: `ignitify whoami`, `ignitify task:list`, `ignitify secret:list`.
 

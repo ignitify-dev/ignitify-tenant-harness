@@ -2,13 +2,14 @@
 
 Each entry: what you see, what it means, the fix. Words after `Error:` can change between CLI versions; the code in brackets at the end of a failed request (`Error: <sentence> [<reason>]`) is stable. With `--json`, or from an older CLI, the raw body prints (`Error: API <status>: {…}`); its `reason` and `boundBy` fields are the same stable data. The public page is the authority: https://ignitify.dev/docs/reference/errors
 
-## Three gates refuse a request
+## Four gates refuse a request
 
 | Gate | `boundBy` | Fix |
 | :-- | :-- | :-- |
 | Plan limit | `tier-entitlement` | Wait for the window or the reset, use less, or a bigger plan. |
 | Capacity | `host-capacity` | Wait a short time and try again. It never names a plan. |
 | Capability | (403, names the capability) | Change what you declare, or the plan. |
+| Credit (pay as you go only) | `credit` (402) | Only a credit frees it. The owner adds credits on the Billing page. |
 
 A user key can also be refused by its permissions (403, below: "Access"). That is not a plan limit.
 
@@ -25,6 +26,19 @@ A user key can also be refused by its permissions (403, below: "Access"). That i
 | `rate-limited` | `Error: <sentence> [rate-limited]` (raw: `API 429: {"error":"API request rate limit exceeded", …}`) | Too many API requests per second. Slow the script. |
 
 A webhook gets the same 429 and starts no run. A scheduled run waits and tries again for a limited time only when run slots, units, the run rate or the pinned VM limit stop it. A spent monthly limit does not wait: that slot never runs, and the inbox gets `schedule.missed` ("the monthly compute limit is reached", or egress). A recurring schedule is not paused for it and runs again after the reset.
+
+## Credit (pay as you go)
+
+Only for a workspace that pays as it goes (`ignitify whoami` shows the tier `payg`). The answer is `402`. Under `--json` the body has `reason`, `boundBy: credit`, and `limit` and `observed` are `0`: a refusal never shows the credits left. There is no `Retry-After`: no wait frees it, only a credit does. An AI client stops, tells the user, and gives the Billing link from the error line. It never buys credits.
+
+| You see | Meaning and fix |
+| :-- | :-- |
+| `Error: out of credits — add credits on the Billing page: https://…/web/billing [credit-exhausted]` | The credits are used up. A new run and a deploy that needs a build are refused; a deploy that reuses a built image is not. Runs that are running go on, until the workspace owes more than a small overdraft. The owner adds credits on the Billing page. |
+| `Error: no credits yet — add credits on the Billing page: https://…/web/billing [no-credit-yet]` | The workspace pays as it goes and has never had credits. The owner adds credits on the Billing page. |
+| Run `CANCELLED`, result `Stopped: credit ran out`; timeline "Stopped: your credits ran out", failure class `limit` | The workspace owed more than a small overdraft, or a payment was taken back, so the platform stopped its running runs. The task got its stop signal first. Add credits, then run it again (with the user's consent). |
+| A schedule with `status` `auto_paused` and `pause_reason` `credit-exhausted` | Paused because the credits ran out (the `credit.stopped` alert covers it; no `schedule.paused` is sent). It resumes by itself after the owner adds credits. Do not run `schedule:resume`. Slots missed while it was paused do not run later. |
+| A `schedule.missed` notification: "there was no credit to run it" | The slot came while the workspace was out of credits. It does not run later. The schedule is not paused for it. |
+| The `credit.empty` or `credit.stopped` alert in `ignitify notification:list --open` | The workspace is out of credits (`credit.stopped`: running runs were stopped too). It closes when the owner adds credits (`credit.added`). |
 
 ## Capability and declarations
 
@@ -102,4 +116,5 @@ A user key holds only the permissions of its user's groups. `ignitify whoami` sh
 | `409` on a hook call | The task has no `READY` deployment: deploy it; the hook keeps its URL and secret. Or (reason `deployment-not-bootable`) the deployment stored a run setting the plan no longer allows: fix `task.yaml` and deploy again. |
 | `413 {"error":"payload too large"}` | The body is over the payload limit; it is refused before the signature check. |
 | `429 {"error":"rate limited"}` | Too fast, or a plan run limit. No run started. |
+| `429 {"error":"the account cannot start a run now","reason":"account-limit"}` | The account cannot start a run now. It names no reason, because the caller may be a third party. No run started, and no `hook.refused` alert opens. The owner checks `ignitify notification:list --open` (for example a `credit.empty` alert). |
 | `notify url rejected: no-resolution` | The platform cannot resolve the host of the `notify:set` URL. Use a public host name. |

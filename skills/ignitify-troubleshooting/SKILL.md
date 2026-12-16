@@ -1,6 +1,6 @@
 ---
 name: ignitify-troubleshooting
-description: Diagnose and fix Ignitify failures at the tenant level - a failed or stuck run, a failed build, a refused request (API 401, 403, 413, 429, permission denied, owner key required), a plan limit, a blocked network call, a missing secret, a webhook that does not start a run - with a step-by-step flow, the error catalogue and what to collect before contacting support. Use it whenever an `ignitify` command prints `Error:` or a run is not COMPLETED.
+description: Diagnose and fix Ignitify failures at the tenant level - a failed or stuck run, a failed build, a refused request (API 401, 402, 403, 413, 429, permission denied, owner key required), a plan limit, a workspace out of credits (pay as you go), a blocked network call, a missing secret, a webhook that does not start a run - with a step-by-step flow, the error catalogue and what to collect before contacting support. Use it whenever an `ignitify` command prints `Error:` or a run is not COMPLETED.
 license: Apache-2.0
 ---
 
@@ -14,7 +14,7 @@ Read `ignitify-getting-started` first. Every diagnostic command below is read-on
 - A failed request prints the server's sentence and its stable code: `Error: secret not found [secret-not-found]`. Read the code in brackets, not the words: the words can change.
 - With `--json`, or from an older CLI, the raw body prints: `Error: API 429: {"error":"…","reason":"…","boundBy":"…"}`. Read `reason` and `boundBy` there.
 - The next line is `server trace id: <id>`. Keep it for support.
-- In the raw body, `boundBy: tier-entitlement` is a plan limit. `boundBy: host-capacity` is a short lack of room on the platform.
+- In the raw body, `boundBy: tier-entitlement` is a plan limit. `boundBy: host-capacity` is a short lack of room on the platform. `boundBy: credit` (a `402`) means the workspace is out of credits (pay as you go).
 
 The full catalogue, line by line: [errors.md](errors.md).
 
@@ -25,7 +25,7 @@ The full catalogue, line by line: [errors.md](errors.md).
    - `ignitify run:timeline <run-id>`: what happened, and the failure class with one sentence.
 2. **Classify.** The failure class in the timeline (or `ignitify run:failures`):
    - `task` → the code or the deployment. Go to step 3.
-   - `limit` → a plan limit. See `ignitify-limits-and-cost`; check `ignitify quota`.
+   - `limit` → a limit of the plan, or the credits ran out. See `ignitify-limits-and-cost`; check `ignitify quota` and `ignitify notification:list --open`.
    - `cancelled` → someone stopped it. The timeline says who (`via`).
    - `platform` → the platform side. If it repeats, prepare a support report (below).
 3. **Read the output.** `ignitify run:logs <run-id> --tail 200`. Find the first error, not the last.
@@ -61,6 +61,8 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | `Error: … [run-unit-quota]` | Units full | A lighter preset, or wait. |
 | `Error: … [run-rate-quota]` | Too many runs in the window | Wait for the window. |
 | `Error: … [rate-limited]` | A script sends too fast | Slow down. |
+| `Error: … [credit-exhausted]` or `Error: … [no-credit-yet]` (a `402`) | The workspace pays as it goes and has no credits to run | Stop. Tell the user the workspace is out of credits, and give the Billing link from the error line. Do not retry. Only the owner adds credits; never buy credits or open the billing pages yourself. |
+| Run `CANCELLED`, `Stopped: credit ran out` | The credits ran out and the workspace owed too much, so the platform stopped its runs | Tell the user. After the owner adds credits, run it again only with the user's consent. |
 | `Run refused — a monthly limit is reached` or `Deploy refused — a monthly limit is reached` | The monthly allowance is used (compute counts run and build seconds) | `ignitify quota` shows the reset time. |
 | `Error: API 403 … not included in your current tier` | The plan lacks a capability | `ignitify whoami`, the `may_…` lines. |
 | `Error: API 401` | The key is wrong, revoked or expired (90 days without use) | The user runs `ignitify login`. |

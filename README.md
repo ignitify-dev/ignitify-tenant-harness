@@ -4,7 +4,7 @@ Skills, prompts, templates and examples that teach an AI client how to work with
 
 - **Your client, your model.** Ignitify makes no model calls for your client. Your AI client (Claude Code, an IDE assistant, or any client that reads files and runs shell commands) reads this harness and calls its own model.
 - **The CLI is the only tool.** The client runs `ignitify …` commands with your key. No MCP server, no extra service.
-- **Tenant level only.** It covers your tasks, deployments, runs, secrets, webhooks, limits and usage, and a Terraform and OpenTofu setup of them.
+- **Tenant level only.** It covers your tasks, deployments, runs, secrets, webhooks, limits, usage and credits (pay as you go), and a Terraform and OpenTofu setup of them.
 
 ## What is inside
 
@@ -52,7 +52,7 @@ Copy `skills/` into the skills folder of your client, and the block in `clients/
 
 ## Safety
 
-**Give your AI client its own read-only key.** With your own key (`ignitify login`), the client can do anything you can do: deploy, run (which uses your plan and costs compute), cancel and delete. As the tenant owner, make a user in a read-only group and give that user's key to the client:
+**Give your AI client its own read-only key.** With your own key (`ignitify login`), the client can do anything you can do: deploy, run (which uses your plan or your credits), cancel and delete. As the tenant owner, make a user in a read-only group and give that user's key to the client:
 
 ```sh
 ignitify permission:list    # the 13 permissions and what each allows

@@ -16,6 +16,8 @@
 <output of: ignitify --version>
 ```
 
+- Tier (from `ignitify whoami`, the tier name only):
+
 ## The failing command
 
 ```

@@ -13,7 +13,7 @@ Checked against ignitify CLI 3.10.1; the harness needs 3.10.1 or newer. When the
 - Form: `ignitify <resource>:<verb> [arguments] [flags]`. A flag or argument that a command does not take is refused.
 - Global flags: `--json` (one JSON document on stdout), `-h` / `--help`, `-y` / `--yes` (answer a delete's question), `-v` / `--version` (first word only).
 - Environment: `IGNITIFY_API_KEY` (a key; wins over the saved login), `IGNITIFY_TASKS_DIR` (folder of task folders; default `tasks`), `NO_COLOR`.
-- Exit codes: 0 success; 1 error or refusal; 130 Ctrl+C during a wait. `task:run --wait` and an ended `run:timeline` exit 0 only for `COMPLETED`.
+- Exit codes: 0 success; 1 error or refusal (a `402` credit refusal too); 130 Ctrl+C during a wait. `task:run --wait` and an ended `run:timeline` exit 0 only for `COMPLETED`.
 - Errors are text on stderr (also with `--json`), with `server trace id: …` after a failed request. A failed request prints the server's sentence and its stable code: `Error: secret not found [secret-not-found]`. Decide on the code in brackets, not on the sentence. With `--json` the raw error body may print instead.
 - The CLI talks to one fixed Ignitify address. No flag or environment variable changes it.
 - Every delete and cancel asks first. Without a terminal it is refused unless `--yes` is given. `--force` unlocks a refusal; it never skips the question.
@@ -98,7 +98,7 @@ Checked against ignitify CLI 3.10.1; the harness needs 3.10.1 or newer. When the
 
 `<axis>` is one of `compute`, `network`, `network_in`, `disk`, `scratch`, `runs`, `pin`, `build`.
 
-`notification:list --kind <kind>`: `<kind>` is one of `limit.reached`, `limit.near`, `runs.failing`, `callback.failing`, `schedule.missed`, `pin.lost`, `plan.changed`, `hook.refused`, `schedule.paused`. `--open` shows open alerts only (`limit.reached`, `runs.failing`, `callback.failing`, `hook.refused`, `schedule.paused`).
+`notification:list --kind <kind>`: `<kind>` is one of `limit.reached`, `limit.near`, `runs.failing`, `callback.failing`, `schedule.missed`, `pin.lost`, `plan.changed`, `hook.refused`, `schedule.paused`, `credit.low`, `credit.empty`, `credit.stopped`, `credit.added`. `--open` shows open alerts only (`limit.reached`, `runs.failing`, `callback.failing`, `hook.refused`, `schedule.paused`, `credit.empty`, `credit.stopped`).
 
 Permissions (`ignitify permission:list`): `tasks.read`, `tasks.write`, `deployments.read`, `deployments.write`, `runs.read`, `runs.write`, `secrets.read`, `secrets.write`, `hooks.read`, `hooks.write`, `schedules.read`, `schedules.write`, `usage.read`. User and group names: 1 to 63 lower case letters, digits and `-`, starting with a letter or digit.
 

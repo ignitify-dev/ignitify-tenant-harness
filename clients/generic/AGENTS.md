@@ -11,6 +11,7 @@ Rules:
 - Ask first: `task:create` (without `--local`), `task:deploy` (without `--check`), `task:run`, `run:cancel`, `schedule:create`, `schedule:update`, `schedule:pause`, `schedule:resume`, `schedule:cancel`, `integration:add` (without `--dry-run`).
 - Retry a `task:run` only with the same `--idempotency-key` and a pinned `--deployment` from the first try; without a key, check `ignitify run:list --task-name <slug>` first.
 - Never run: any `:delete` command, `secret:set`, `secret:delete`, `hook:create`, `notify:set`, `login`, `logout`, or any `user:*`, `group:*`, `key:*` command (owner only). Give the user the command instead. On `permission denied: this key needs the <permission> permission`, stop and tell the user to ask the owner to grant it to your group.
+- Never buy credits, start a checkout, change or cancel a plan, or open the billing pages, also not with a browser tool. Billing is the owner's. On a `402` credit refusal (`[credit-exhausted]`, `[no-credit-yet]`), stop and give the user the Billing link from the error.
 - Never pass `--yes` or `-y` on your own. Never print, store, change or ask for a secret value or `IGNITIFY_API_KEY`. Never read `~/.config/ignitify/credentials.json` or a key file.
 - Run `ignitify task:validate <slug>` before every deploy.
 - Read run logs with `ignitify run:logs <run-id> --tail 200` (a full log can be 1 MiB). Never use `--raw`.
