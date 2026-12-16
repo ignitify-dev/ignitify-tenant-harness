@@ -62,7 +62,7 @@ Exit code: when the run has ended, `run:timeline` exits 0 only for `COMPLETED`. 
 | Class | Meaning | Who acts |
 | :-- | :-- | :-- |
 | `task` | Your code or the deployment failed: an exit code, a crash, a timeout. | You. |
-| `limit` | A plan limit stopped the run. | You (change the limit or the plan). |
+| `limit` | A limit of your plan, or your credits, stopped the run. | You (change the limit or the plan), or the owner adds credits. |
 | `cancelled` | Someone asked the run to stop. | — |
 | `platform` | Something on the platform side failed. | Support, if it repeats. |
 

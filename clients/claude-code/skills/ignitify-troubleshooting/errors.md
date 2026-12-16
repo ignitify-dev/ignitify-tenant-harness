@@ -29,7 +29,7 @@ A webhook gets the same 429 and starts no run. A scheduled run waits and tries a
 
 ## Credit (pay as you go)
 
-Only for a workspace that pays as it goes (`ignitify whoami` shows the tier `payg`). The answer is `402`. Under `--json` the body has `reason`, `boundBy: credit`, and `limit` and `observed` are `0`: a refusal never shows the credits left. There is no `Retry-After`: no wait frees it, only a credit does. An AI client stops, tells the user, and gives the Billing link from the error line. It never buys credits.
+Only for a workspace that pays as it goes (the `tier` line of `ignitify whoami` reads `Pay as you go`). The answer is `402`. Under `--json` the body has `reason`, `boundBy: credit`, and `limit` and `observed` are `0`: a refusal never shows the credits left. There is no `Retry-After`: no wait frees it, only a credit does. An AI client stops, tells the user, and gives the Billing link from the error line. It never buys credits.
 
 | You see | Meaning and fix |
 | :-- | :-- |

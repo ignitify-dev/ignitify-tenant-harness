@@ -13,7 +13,7 @@ Prepare a support report for `$ARGUMENTS`. Use the `ignitify-troubleshooting` sk
 
 Run these first. All are read-only:
 
-1. `ignitify --version` and `ignitify whoami` (copy only the tier name, for example `payg` for pay as you go)
+1. `ignitify --version` and `ignitify whoami` (copy only the `tier` line, for example `Pay as you go v3`)
 2. For a run id: `ignitify run:get $ARGUMENTS --json` and `ignitify run:timeline $ARGUMENTS`
 3. For a deployment id: `ignitify deployment:get $ARGUMENTS`
 

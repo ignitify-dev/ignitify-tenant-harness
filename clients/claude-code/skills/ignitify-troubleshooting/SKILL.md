@@ -25,7 +25,7 @@ The full catalogue, line by line: [errors.md](errors.md).
    - `ignitify run:timeline <run-id>`: what happened, and the failure class with one sentence.
 2. **Classify.** The failure class in the timeline (or `ignitify run:failures`):
    - `task` → the code or the deployment. Go to step 3.
-   - `limit` → a limit of the plan, or the credits ran out. See `ignitify-limits-and-cost`; check `ignitify quota` and `ignitify notification:list --open`.
+   - `limit` → "A limit of your plan, or your credits, stopped the run." See `ignitify-limits-and-cost`; check `ignitify quota` and `ignitify notification:list --open`.
    - `cancelled` → someone stopped it. The timeline says who (`via`).
    - `platform` → the platform side. If it repeats, prepare a support report (below).
 3. **Read the output.** `ignitify run:logs <run-id> --tail 200`. Find the first error, not the last.

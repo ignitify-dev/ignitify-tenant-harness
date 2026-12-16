@@ -19,7 +19,7 @@ Run these first, in this order. All are read-only:
 2. `ignitify run:timeline $ARGUMENTS`
 3. `ignitify run:logs $ARGUMENTS --tail 200`
 
-Then read `task.yaml` and the entry file of the task named in the run. If the failure class is `limit`, also run `ignitify quota` and `ignitify notification:list --open` (a limit of the plan, or the credits ran out).
+Then read `task.yaml` and the entry file of the task named in the run. If the failure class is `limit`, also run `ignitify quota` and `ignitify notification:list --open` ("A limit of your plan, or your credits, stopped the run.").
 
 Report:
 - the status and the failure class, in one sentence;
