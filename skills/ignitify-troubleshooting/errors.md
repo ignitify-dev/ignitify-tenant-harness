@@ -23,7 +23,8 @@ A user key can also be refused by its permissions (403, below: "Access"). That i
 | `concurrent-run-quota` | `Error: <sentence> [concurrent-run-quota]` (raw: `API 429: {… "reason":"concurrent-run-quota" …}`) | All run slots are in use. `limit` = allowed, `observed` = now. `--on-busy queue` does not wait for it. Wait, or cancel a run. |
 | `run-unit-quota` | `Error: <sentence> [run-unit-quota]` (raw: `API 429: {… "reason":"run-unit-quota" …}`) | The new run needs more units than are free. Each preset has a weight (`ignitify whoami`). Use a lighter preset or wait. |
 | `run-rate-quota` | `Error: <sentence> [run-rate-quota]` (raw: `API 429: {… "reason":"run-rate-quota", "window":"minute" …}`) | Too many runs started in the window. Wait for the window. |
-| `rate-limited` | `Error: <sentence> [rate-limited]` (raw: `API 429: {"error":"API request rate limit exceeded", …}`) | Too many API requests per second. Slow the script. |
+| `rate-limited` | `Error: <sentence> [rate-limited]` (raw: `API 429: {"error":"API request rate limit exceeded", …}`) | Too many API requests per second. Slow the script. `task:deploy` gets it too when the workspace uploads too many deploys at once; it waits and uploads again by itself, at most 3 times. |
+| `admission-busy`, `deploy-busy` | `server busy, retrying in 5s` on stderr, then the normal answer; or `Error: <sentence> [admission-busy]` (raw: `API 503: …`) | The platform was busy for a short time, and no run or deploy was recorded. `task:run` and `task:deploy` wait and send it again by themselves, at most 3 times. If the error still shows, wait a minute and try again. |
 
 A webhook gets the same 429 and starts no run. A scheduled run waits and tries again for a limited time only when run slots, units, the run rate or the pinned VM limit stop it. A spent monthly limit does not wait: that slot never runs, and the inbox gets `schedule.missed` ("the monthly compute limit is reached", or egress). A recurring schedule is not paused for it and runs again after the reset.
 
@@ -111,7 +112,10 @@ A user key holds only the permissions of its user's groups. `ignitify whoami` sh
 
 | You see | Meaning and fix |
 | :-- | :-- |
-| `401 {"error":"invalid signature"}` | Sign the exact body bytes with HMAC-SHA256, hex, header `x-ignitify-signature: sha256=<hex>`, `content-type: application/json`. |
+| `401 {"error":"invalid signature", …}` | The signature must cover `<timestamp>.<delivery-id>.<body>`, not the body alone, with the exact body bytes and the webhook's own secret. The headers and an example are in `ignitify-runs`, "Start runs from another system". |
+| `401 {"error":"missing or stale x-ignitify-timestamp: …"}` | Send `x-ignitify-timestamp` in Unix seconds, within 300 seconds of the server clock. Check the sender's clock. A retry needs a new time and a new signature. |
+| `401 {"error":"invalid x-ignitify-delivery: …"}` | Use 1 to 200 visible ASCII characters, with no `.` and no spaces. |
+| `415 {"error":"the body must be JSON, …"}` | Send a JSON body with `content-type: application/json`. |
 | `404 {"error":"unknown hook"}` | The hook id is wrong or deleted. |
 | `409` on a hook call | The task has no `READY` deployment: deploy it; the hook keeps its URL and secret. Or (reason `deployment-not-bootable`) the deployment stored a run setting the plan no longer allows: fix `task.yaml` and deploy again. |
 | `413 {"error":"payload too large"}` | The body is over the payload limit; it is refused before the signature check. |

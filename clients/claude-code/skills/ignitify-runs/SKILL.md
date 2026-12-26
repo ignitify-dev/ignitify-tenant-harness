@@ -65,7 +65,7 @@ ignitify task:run <slug> --deployment <deployment-id> --idempotency-key <key> --
 - The user agreed to one run. A retry with the same key and the same flags is that same run, not a new one.
 - **Never retry a `task:run` that was sent without a key.** First check whether the run exists: `ignitify run:list --task-name <slug> --limit 5`. Ask the user before a new run.
 
-A webhook call can carry an `x-ignitify-delivery` header: a repeated value returns the same run.
+A webhook call has its own rule for a repeated call: see "Start runs from another system" below.
 
 ## Run later
 
@@ -136,14 +136,32 @@ ignitify hook:create <slug>   # the user runs this
 ignitify hook:list <slug>     # safe to run; also says which deployment the hook runs now
 ```
 
-The sender signs the exact body: `x-ignitify-signature: sha256=<hex HMAC-SHA256 of the body, key = the secret>`, with `content-type: application/json`. The body becomes the run payload.
+The sender sends three headers with each call, and `content-type: application/json`. The body becomes the run payload.
+
+| Header | Value |
+| :-- | :-- |
+| `x-ignitify-timestamp` | The time in Unix seconds. Required, and within 300 seconds of the server clock. |
+| `x-ignitify-delivery` | An id for the call: 1 to 200 visible ASCII characters, no `.` and no spaces. Optional. |
+| `x-ignitify-signature` | `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<delivery-id>.<body>`, key = the secret. Sign the exact body bytes that you send. |
+
+```sh
+T=$(date +%s); ID=order-1042
+SIG=$(printf '%s.%s.%s' "$T" "$ID" "$BODY" | openssl dgst -sha256 -hmac "$HOOK_SECRET" -hex | sed 's/^.* //')
+curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-timestamp: $T" \
+  -H "x-ignitify-delivery: $ID" -H "x-ignitify-signature: sha256=$SIG" -d "$BODY"
+```
+
+- **A signature over the body alone is refused with 401.** Code that signs in that way must change to the three headers.
+- **A repeated call.** A call with a delivery id that the webhook already took gets the same run. Use the same id for a retry (with a new time and a new signature), and a new id for each call that must start a run.
+- **With no delivery id**, sign `<timestamp>..<body>` (two dots). Then the same body on the same webhook starts one run in 24 hours.
 
 | Answer | Meaning |
 | :-- | :-- |
 | 202 | A run started. The body has `run_id`. |
-| 401 | Bad signature (check the exact bytes and the content type). |
+| 401 | Bad signature, a missing or old `x-ignitify-timestamp`, or a delivery id that is not allowed. The answer says which. |
 | 404 | Unknown hook (deleted, or a typo in the URL). |
 | 413 | Body over the payload limit. |
+| 415 | The body is not JSON, or the content type is not `application/json`. |
 | 429 | Rate limit or the plan's run limit. No run started. |
 
 - A webhook belongs to the task. Each run it starts uses the task's newest `READY` deployment, so a new deploy keeps the URL and the secret. With no `READY` deployment, a delivery is refused with 409.
@@ -159,8 +177,9 @@ printf %s "$NOTIFY_SECRET" | ignitify notify:set <deployment-id> --url https://e
 ignitify notify:set <deployment-id> --clear
 ```
 
-The callback is a POST with the same `x-ignitify-signature` header. Its body is `{"run_id", "status", "deployment_id", "tenant_id"}`, with no result. The receiver reads the result with `ignitify run:get <run_id>`.
+The callback is a POST with the same three headers, signed the same way with the `notify:set` secret. Its delivery id is `<run_id>:<status>`. Its body is `{"run_id", "status", "deployment_id", "tenant_id"}`, with no result. The receiver reads the result with `ignitify run:get <run_id>`.
 
+- **The receiver checks each callback:** compute the HMAC over `<timestamp>.<delivery-id>.<raw body>`, compare it in constant time, and refuse a time more than 300 seconds from its own clock. It may drop a delivery id that it already took.
 - **A callback belongs to one deployment.** A `task:deploy` that makes a new deployment starts with no callback, for scheduled and webhook runs alike. The user runs `notify:set` on the new deployment again, with the same URL and secret. `task:deploy` warns on stderr when the deployment before had a callback. Check with `ignitify deployment:get <deployment-id> --json` (`notify_url`). Terraform sets it on each new deployment.
 
 ## Stop a run

@@ -55,9 +55,9 @@ esac
 
 [ -f "$SNAPSHOT" ] || { echo "check-commands: no $SNAPSHOT; run with --refresh" >&2; exit 2; }
 
-# Every text file a client reads. The CLI snapshot itself and this script are not docs.
+# Every text file a client reads. The CLI snapshot, the release output (dist/) and this script are not docs.
 FILES=$(find "$ROOT" -type f \( -name '*.md' -o -name '*.txt' -o -name '*.yaml' -o -name '*.json' -o -name '*.mdc' \) \
-  -not -path '*/.git/*' -not -path "$ROOT/cli/*" -not -name LICENSE | sort)
+  -not -path '*/.git/*' -not -path "$ROOT/cli/*" -not -path "$ROOT/dist/*" -not -name LICENSE | sort)
 
 # The skills name the CLI version they were checked against; it must be the snapshot's version.
 snap_version=$(sed -n '1s/^# cli //p' "$SNAPSHOT")

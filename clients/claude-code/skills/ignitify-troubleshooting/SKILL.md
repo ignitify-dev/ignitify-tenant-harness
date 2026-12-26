@@ -73,7 +73,8 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | `Cannot reach <address> (…)` | Network, DNS or TLS on this machine | Check the network; the reason in brackets names it. |
 | `unknown flag --x for <command>` | Typo or wrong command | `ignitify help <command>`. |
 | `Refusing to proceed: not a TTY` | A delete in a script | The user runs it in a terminal. Do not add `--yes`. |
-| A webhook answers 401 | The signature is over other bytes, or the content type is not JSON | Sign the exact body; send `content-type: application/json`. |
+| A webhook answers 401 | The signature covers the body alone or other bytes, or the time header is missing or old | Sign `<timestamp>.<delivery-id>.<body>` and send the three headers (see `ignitify-runs`, "Start runs from another system"). |
+| The receiver refuses every callback | It checks a signature over the body alone | Check `<timestamp>.<delivery-id>.<raw body>` (see `ignitify-runs`, notify). |
 | A webhook answers 404 | The hook was deleted | `ignitify hook:list <task>` (the hook belongs to the task, not to a deployment). |
 | Timeline "Callback blocked" | The `notify:set` URL is not allowed | Use a public HTTPS address the platform can resolve. |
 | Callbacks stopped after a deploy | A callback belongs to one deployment; the new one has none | The user sets it again on the new deployment (see `ignitify-runs`, notify). |
