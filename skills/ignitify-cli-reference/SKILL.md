@@ -6,7 +6,7 @@ license: Apache-2.0
 
 # CLI reference
 
-Checked against ignitify CLI 3.13.0; the harness needs 3.13.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
+Checked against ignitify CLI 3.15.0; the harness needs 3.15.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
 
 ## Rules for every command
 
@@ -47,8 +47,8 @@ Checked against ignitify CLI 3.13.0; the harness needs 3.13.0 or newer. When the
 | `task:get` | `ignitify task:get <task-id> [--dir <base-dir>]` | read |
 | `task:validate` | `ignitify task:validate <task-id> [--dir <base-dir>] [--review-packages]` | read |
 | `task:pack` | `ignitify task:pack <task-id> [--dir <base-dir>]` | read |
-| `task:deploy` | `ignitify task:deploy <task-id> [--dir <base-dir>] [--check]` | ask (with `--check`: read) |
-| `task:run` | `ignitify task:run <task-id> [--dir <base-dir>] [--deployment <id>] [--payload <json>] [--timeout-sec <n>] [--on-busy queue\|reject] [--at <iso>] [--idempotency-key <key>] [--wait]` | ask |
+| `task:deploy` | `ignitify task:deploy <task-id> [--dir <base-dir>] [--check]` | ask (with `--check`: read). It also applies the schedules, the webhook and the callback of `task.yaml` |
+| `task:run` | `ignitify task:run <task-id> [--dir <base-dir>] [--deployment <id>] [--payload <json>] [--timeout-sec <n>] [--deadline-sec <n>] [--on-busy queue\|reject] [--at <iso>] [--idempotency-key <key>] [--wait]` | ask |
 | `task:delete` | `ignitify task:delete <task-id> [--dir <base-dir>] [--yes] [--json]` | user |
 | `deployment:list` | `ignitify deployment:list [--limit N] [--after-id <id>] [--after <iso>]` | read |
 | `deployment:get` | `ignitify deployment:get <deployment-id>` | read |
@@ -107,5 +107,7 @@ Permissions (`ignitify permission:list`): `tasks.read`, `tasks.write`, `deployme
 `task:validate --review-packages` sends the `build.system_packages` names and the runtime id to a platform-side AI review for advice. Nothing else leaves the machine, and the exit code does not change.
 
 `<task>` is the task slug or id. A webhook belongs to the task, not to one deployment: each run it starts uses the task's newest `READY` deployment, so a code update keeps the URL and the secret. `hook:list` also prints a line on stderr that names that deployment (or says none is `READY`). `deployment:get` and `deployment:list` show `admitted_at`, when the latest build of the deployment was requested.
+
+`schedule:update`, `schedule:cancel` and `notify:set` are refused (`managed-by-task-yaml`) for what `task.yaml` declares: edit the file and deploy. See `ignitify-runs`.
 
 Full reference: https://ignitify.dev/docs/cli/all

@@ -23,6 +23,7 @@ Then:
 - write the code in the entry file: `run(payload, ctx)`, small JSON in and out;
 - set `execution` to the smallest nature that fits; `network.type: none` unless the task must call out, then list each host in `egress_allow`;
 - declare secret NAMES only; tell the user which values to set with `ignitify secret:set <NAME> --stdin`;
+- when the task must run at fixed times, start from another system, or report its end, use `schedules`, `webhook` or `on_finish` in `task.yaml`; tell the user what each one starts, and which signing secret to store before the deploy (the plan must allow them: `ignitify whoami`, `max_schedules` and webhooks);
 - add dependencies with the runtime's own tool so that the lockfile is right;
 - run `ignitify task:validate <slug>` and `ignitify task:deploy <slug> --check` until both pass.
 

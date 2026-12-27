@@ -1,6 +1,6 @@
 ---
 name: ignitify-task-authoring
-description: Write or change an Ignitify task - the task.yaml file (schema_version, slug, runtime, entry, execution nature, network, secrets, run defaults, build with system_packages) and the task code with run(payload, ctx) for the node, python, go and rust runtimes. Use it when the user wants a new task, asks what a task.yaml field means, or a task.yaml check fails.
+description: Write or change an Ignitify task - the task.yaml file (schema_version, slug, runtime, entry, execution nature, network, secrets, run defaults, schedules, on_finish, webhook, build with system_packages) and the task code with run(payload, ctx) for the node, python, go and rust runtimes. Use it when the user wants a new task, asks what a task.yaml field means, or a task.yaml check fails.
 license: Apache-2.0
 ---
 
@@ -76,6 +76,10 @@ run:
   payload: {}              # default input for task:run
   preset: std.micro        # VM size; stored at deploy, used by every run that names none
   timeout_sec: 120         # silence budget in seconds; stored at deploy, like preset
+  deadline_sec: 600        # the most seconds one try of a run may last; stored at deploy
+schedules: [ … ]           # recurring runs, below
+on_finish: { … }           # a callback when a run ends, below
+webhook: { … }             # a URL that starts runs, below
 build:
   allowed_hosts: [registry.example.com]  # extra hosts the BUILD may fetch from
   ship: [models/]                        # upload paths copied as they are into the image
@@ -124,6 +128,39 @@ A blocked outbound host shows in the task as a reset connection (`ECONNRESET`), 
 
 Names: `std.micro`, `std.small`, `std.medium`, `std.large`, `std.xlarge`, `mem.large`, `mem.xlarge`, `cpu.large`. Your plan sells only some of them: `ignitify whoami` lists `allowed_presets`. Sizes and limits: `ignitify-limits-and-cost`.
 
+### Schedules, callback, webhook and deadline
+
+The file can say when the task runs and who is told. A deploy applies it, so no extra command is needed. CLI 3.13 and older refuse a file with these keys.
+
+```yaml
+run:
+  timeout_sec: 300
+  deadline_sec: 1800           # at least timeout_sec, at most 10 times it
+schedules:
+  - name: nightly              # required, unique in the file, same form as a slug
+    cron: "0 3 * * *"          # required, 5 fields, quoted
+    timezone: Europe/Berlin    # default UTC
+    payload: { scope: all }    # default: run.payload, else {}
+on_finish:
+  url: https://example.com/ignitify   # https only
+  secret: CALLBACK_SECRET      # a secret NAME, never the value
+webhook:
+  secret: HOOK_SECRET          # a secret NAME, never the value
+```
+
+| Key | Rule |
+| :-- | :-- |
+| `schedules[]` | Also takes `overlap` (`skip`, the default, or `allow`), `preset`, `timeout_sec` and `deadline_sec`, with the same meaning as the flags of `schedule:create`. It also takes `execution`: that block **replaces** the whole `execution` of the task for these runs, so write every key again (`network` too), or leave it out. |
+| `on_finish` | `url` and `secret` are both required. The platform signs each callback with the secret. |
+| `webhook` | `secret` is required. The senders sign their calls with it. A task has one declared webhook. |
+| `secret` in both | The user stores the value first (32 characters or more), or the deploy is refused. Do not list the name in `secrets:` unless the task code must read it. See `ignitify-secrets`. |
+| `run.deadline_sec` | Limits one try of a run, also when the task still sends heartbeats. After a platform retry the clock starts again. A schedule entry, or `task:run --deadline-sec`, can name its own. It never makes a run longer: the wall-clock cap (`duration`, above) still applies, and a `short` task with no sign of life still ends at `timeout_sec`. |
+
+- **Ask before you add, change or remove `schedules`, `webhook` or `on_finish`.** Each schedule slot and each webhook call starts a paid run with no further question; `on_finish` sends each run's id and status to its URL. Show the next fire times first (`ignitify schedule:preview`; it needs `schedules.write`, so with a read-only key give the user the command).
+- **The plan must allow them.** `schedules` needs `max_schedules` above 0; `webhook` and `on_finish` need webhooks (`ignitify whoami`). Else the whole deploy is refused (403), also the code. `task:validate` and `task:deploy --check` do not see this. The Free plan has neither.
+- Never put a secret in a `payload`: the file is in the user's code repository.
+- What the deploy does with these keys, and which permissions the key needs: `ignitify-deploy`. How to pause, change or remove a schedule, and how senders sign: `ignitify-runs`.
+
 ### build.system_packages
 
 Bare Debian (bookworm, main) names: lower case, no version, no path, at most 64 names. Hard dependencies are installed; recommended packages are not. A tool that uses HTTPS also needs `ca-certificates`. A virtual name (`awk`) is refused with the real name to use (`mawk`).
@@ -154,6 +191,7 @@ Both are small and the same on every plan. `ignitify whoami --json` gives the cu
 - A secret value written in `task.yaml` or in code. Only names go in `secrets:`.
 - A large file as payload. Pass a link.
 - `ctx.chunk()` with `interaction: boundary-only`: the chunks never reach the caller.
+- A secret value in `on_finish.secret` or `webhook.secret`. Both take the NAME of a stored secret.
 - A bidirectional task that never calls `ctx.ready()`: the run fails.
 
 Docs: https://ignitify.dev/docs/reference/task-yaml

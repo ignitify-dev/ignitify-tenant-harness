@@ -1,4 +1,4 @@
-# cli 3.13.0
+# cli 3.15.0
 * --json --help --yes --version
 task:create --lang --local --no-init --no-scaffold --dir
 task:list --limit --after-id --after
@@ -7,7 +7,7 @@ task:delete --dir --json
 task:validate --dir --review-packages
 task:pack --dir
 task:deploy --dir --check
-task:run --dir --deployment --payload --timeout-sec --on-busy --at --idempotency-key --wait
+task:run --dir --deployment --payload --timeout-sec --deadline-sec --on-busy --at --idempotency-key --wait
 deployment:list --limit --after-id --after
 deployment:get
 deployment:logs --raw

@@ -1,6 +1,6 @@
 ---
 name: ignitify-runs
-description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs (hook:create, signing); end-of-run callbacks (notify:set); run:cancel; and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
+description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --deadline-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs (hook:create, signing); end-of-run callbacks (notify:set); schedules, webhook and on_finish declared in task.yaml; run:cancel; and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
 license: Apache-2.0
 ---
 
@@ -19,6 +19,7 @@ ignitify task:run <slug> --payload '{"name":"Ada"}' --wait
 | :-- | :-- |
 | `--payload <json>` | Input for this run only. Must be valid JSON and fit the payload limit. Default: `run.payload` from `task.yaml`. |
 | `--timeout-sec <n>` | Time limit for this run only. Default: the deployment's `run.timeout_sec`. |
+| `--deadline-sec <n>` | The most seconds one try of this run may last, at least its time limit and at most 10 times it. Default: the deployment's `run.deadline_sec`, else none. |
 | `--wait` | Follow the run to its end and print the result. Exit code 0 only when the run is `COMPLETED`. |
 | `--on-busy queue\|reject` | When the run cannot start at once: `queue` waits for room for a limited time, `reject` fails at once. Default: the deployed `execution.on_busy`, else `queue`. A bidirectional task runs one VM at a time: queued runs run in turn, but behind a busy pinned VM a run is accepted, then fails (`bidirectional-busy`), also with `queue`. The flag sets only `on_busy`; every other setting stays the deployed one (CLI 3.8.0 or later). |
 | `--deployment <id>` | Run this deployment, not the newest one. |
@@ -26,11 +27,11 @@ ignitify task:run <slug> --payload '{"name":"Ada"}' --wait
 | `--idempotency-key <key>` | Start at most one run for this key. A retry with the same key gets the first answer (below). |
 | `--dir <base-dir>` | Folder that holds the task folders. |
 
-Without `--deployment` and without local state, `task:run` runs the task's newest deploy request (by `admitted_at`). A redeploy of earlier code brings back its old deployment, and that deployment then counts as the newest.
+Without `--deployment`, `task:run` runs the deployment of the last `task:deploy` from this folder. With no local state, it runs the task's newest deploy request (by `admitted_at`). A redeploy that must build again moves `admitted_at`; a reuse of a `READY` deployment does not.
 
 Without `--wait`, `task:run` returns at once with the run id and status `PENDING`. Follow it with `ignitify run:get <run-id>` or `ignitify run:timeline <run-id> --follow`. Ctrl+C stops the wait, not the run. `task.yaml` is never written by these flags.
 
-The run uses the preset, the time limit and `execution` that the deployment stored from its `task.yaml`. A local edit of `run.preset`, `run.timeout_sec` or `execution` takes effect only after `ignitify task:deploy`. `--deployment <id>` runs an older deployment with that deployment's settings. The local `run.payload` is still the default payload.
+The run uses the preset, the time limit, the deadline and `execution` that the deployment stored from its `task.yaml`. A local edit of `run.preset`, `run.timeout_sec`, `run.deadline_sec` or `execution` takes effect only after `ignitify task:deploy`. `--deployment <id>` runs an older deployment with that deployment's settings. The local `run.payload` is still the default payload.
 
 The task must be deployed (`READY`). See `ignitify-deploy`.
 
@@ -85,6 +86,17 @@ ignitify schedule:cancel <sch-id>
 
 ## Run on a repeating schedule
 
+A recurring schedule comes from one of two places. `ignitify schedule:list` shows a `name` only for one that `task.yaml` declares.
+
+| | In `task.yaml` (`schedules`) | By hand (`schedule:create`) |
+| :-- | :-- | :-- |
+| Use it when | The schedule belongs to the code. Prefer this for a new one. | It is temporary, or not part of the code. |
+| Create, change | Edit the file, then `task:deploy` | `schedule:create`, `schedule:update` |
+| Remove | Remove the entry, then `task:deploy` | `schedule:cancel` |
+| Pause, resume | `schedule:pause`, `schedule:resume`. A deploy keeps the pause. | The same |
+
+`schedule:update` and `schedule:cancel` refuse a declared schedule (`managed-by-task-yaml`). To stop one now, ask the user, then use `schedule:pause`. **Do not remove the entry to pause it**: an entry that is put back is a new, active schedule. The keys: `ignitify-task-authoring`. What a deploy does with them: `ignitify-deploy`.
+
 ```sh
 ignitify schedule:preview "0 3 * * *" --tz Europe/Berlin
 ignitify schedule:create <slug> --cron "0 3 * * *" --tz Europe/Berlin --payload '{"day":"yesterday"}'
@@ -125,15 +137,20 @@ ignitify task:run <slug> --deployment <deployment-id> \
   --idempotency-key <sch-id>-2027-01-15T02-00Z --wait
 ```
 
-The run uses the preset, the time limit and `execution` that the deployment stored from its `task.yaml`, as a slot does. A slot also uses the run settings of the schedule (`run_settings` in `ignitify schedule:show <sch-id> --json`). If the schedule sets a time limit, pass the same `--timeout-sec`.
+The run uses the preset, the time limit, the deadline and `execution` that the deployment stored from its `task.yaml`, as a slot does. A slot also uses the run settings of the schedule (`run_settings` in `ignitify schedule:show <sch-id> --json`). If the schedule sets a time limit or a deadline, pass the same `--timeout-sec` and `--deadline-sec`.
 
 ## Start runs from another system (webhooks)
 
-The user creates the webhook. Do not run `hook:create` yourself: its reply shows a signing secret once, and that secret must not go into your context.
+There are two ways to make a webhook:
+
+- **In `task.yaml` (preferred).** The user stores a signing secret, and the file names it: `webhook: { secret: HOOK_SECRET }`. The deploy creates the webhook, and no secret is printed. A new value with `secret:set` works at once and the address stays.
+- **By hand.** The user runs `hook:create`. Do not run it yourself: its reply shows a signing secret once, and that secret must not go into your context.
+
+A task that has both has two addresses, and both work. Move the senders, then the user deletes the old one.
 
 ```sh
 ignitify hook:create <slug>   # the user runs this
-ignitify hook:list <slug>     # safe to run; also says which deployment the hook runs now
+ignitify hook:list <slug>     # safe to run: the address, the secret's name when task.yaml declares it, the deployment it runs now
 ```
 
 The sender sends three headers with each call, and `content-type: application/json`. The body becomes the run payload.
@@ -163,24 +180,28 @@ curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-time
 | 413 | Body over the payload limit. |
 | 415 | The body is not JSON, or the content type is not `application/json`. |
 | 429 | Rate limit or the plan's run limit. No run started. |
+| 503 `hook-secret-unavailable` | The webhook's own secret cannot be used. The sender did nothing wrong. See `ignitify-troubleshooting`. |
 
 - A webhook belongs to the task. Each run it starts uses the task's newest `READY` deployment, so a new deploy keeps the URL and the secret. With no `READY` deployment, a delivery is refused with 409.
-- Webhooks need a plan that allows them (`ignitify whoami`, the `may_…` lines). Otherwise `hook:create` gets `API 403`.
-- A webhook run uses the preset, the time limit and `execution` (with `storage_mib`) that the deployment stored from its `task.yaml`. If a stored time limit or disk is now above the plan's limit, a delivery is refused with 409 `deployment-not-bootable`; a capability the plan no longer has gives 403. Fix `task.yaml` and deploy again.
+- Webhooks need a plan that allows them (`ignitify whoami`, the `may_…` lines). Otherwise `hook:create`, and a deploy whose file has `webhook` or `on_finish`, get a 403.
+- `hook:delete` removes a webhook. While `task.yaml` still has `webhook`, the next deploy makes a new one with a new address.
+- A webhook run uses the preset, the time limit, the deadline and `execution` (with `storage_mib`) that the deployment stored from its `task.yaml`. If a stored time limit or disk is now above the plan's limit, a delivery is refused with 409 `deployment-not-bootable`; a capability the plan no longer has gives 403. Fix `task.yaml` and deploy again.
 
 ## Get a call when a run ends (notify)
 
-The user sets it, because it needs a signing secret on stdin (32 characters or more):
+**In `task.yaml` (preferred):** `on_finish` with a `url` and the name of a stored secret. Each deploy sets it, so a code change does not lose it. Do not use it for a task that Terraform deploys (see `ignitify-terraform`). `notify:set` on that deployment is refused (`managed-by-task-yaml`): edit the file and deploy.
+
+**By hand, for one deployment:** the user sets it, because it needs a signing secret on stdin (32 characters or more):
 
 ```sh
 printf %s "$NOTIFY_SECRET" | ignitify notify:set <deployment-id> --url https://example.com/hook --secret-stdin
 ignitify notify:set <deployment-id> --clear
 ```
 
-The callback is a POST with the same three headers, signed the same way with the `notify:set` secret. Its delivery id is `<run_id>:<status>`. Its body is `{"run_id", "status", "deployment_id", "tenant_id"}`, with no result. The receiver reads the result with `ignitify run:get <run_id>`.
+The callback is a POST with the same three headers, signed the same way with the secret of `on_finish` or `notify:set`. Its delivery id is `<run_id>:<status>`. Its body is `{"run_id", "status", "deployment_id", "tenant_id"}`, with no result. The receiver reads the result with `ignitify run:get <run_id>`.
 
 - **The receiver checks each callback:** compute the HMAC over `<timestamp>.<delivery-id>.<raw body>`, compare it in constant time, and refuse a time more than 300 seconds from its own clock. It may drop a delivery id that it already took.
-- **A callback belongs to one deployment.** A `task:deploy` that makes a new deployment starts with no callback, for scheduled and webhook runs alike. The user runs `notify:set` on the new deployment again, with the same URL and secret. `task:deploy` warns on stderr when the deployment before had a callback. Check with `ignitify deployment:get <deployment-id> --json` (`notify_url`). Terraform sets it on each new deployment.
+- **A callback set with `notify:set` belongs to one deployment.** A `task:deploy` that makes a new deployment starts with no callback, for scheduled and webhook runs alike. The user runs `notify:set` on the new deployment again, with the same URL and secret. `task:deploy` warns on stderr when the deployment before had a callback. Check with `ignitify deployment:get <deployment-id> --json` (`notify_url`). Terraform sets it on each new deployment.
 
 ## Stop a run
 
@@ -200,7 +221,7 @@ Chain runs (https://ignitify.dev/docs/flows/chain-runs):
 
 - **The next step in the result.** The task returns `next` (task and payload) or `done`; the caller reads the result and starts that step.
 - **Your own orchestrator.** The user's workflow tool, cron job or queue keeps the flow state, starts each step (`task:run`), waits (`--wait`, `run:get`, or a callback to its own receiver) and starts the next.
-- **Run B when A ends.** A's callback (`notify:set`) points at B's webhook URL, signed with B's webhook secret; the user sets both. B gets A's `run_id` and `status`, never A's result, on every final status: B stops unless `status` is `COMPLETED`. Set it again after each deploy of A. A dropped callback starts no B (`callback.failing`). No circles.
+- **Run B when A ends.** A's callback points at B's webhook URL and is signed with B's webhook secret. In `task.yaml`: B has `webhook`, A has `on_finish` with B's URL (`hook:list`), and both name the same secret. Deploy B first: its address exists only after that. By hand (`hook:create`, `notify:set`) the user sets both. B gets A's `run_id` and `status`, never A's result, on every final status: B stops unless `status` is `COMPLETED`. A callback set by hand must be set again after each deploy of A. A dropped callback starts no B (`callback.failing`). No circles.
 
 Flow shapes (https://ignitify.dev/docs/flows/flow-shapes):
 

@@ -50,6 +50,11 @@ Only for a workspace that pays as it goes (the `tier` line of `ignitify whoami` 
 | A `task.yaml` line naming a field (`task:validate` or `task:deploy`) | A value the platform cannot honour. Fix the named field. Pins and inbound network need a plan that allows them. A value above the plan (`storage_mib`, and the ceilings the docs name) is refused, not lowered; `inbound_max_concurrent` above its ceiling is lowered. |
 | `Error: API 400: {"error":"execution.storage_mib=… exceeds the scratch limit (… MiB)"}` | Declare at most the plan's scratch limit (`ignitify whoami`). |
 | `Error: … the run settings in task … deployed task.yaml are not allowed: … [deployment-not-bootable]` (409) | The deployment stored a `run.preset`, `run.timeout_sec` or `execution` value that the plan no longer allows (for example after a plan change). Fix `task.yaml` and deploy again. |
+| `Error: … was not changed: task.yaml declares it …`, `Error: … was not cancelled: task.yaml declares it …`, or with `--json` the reason `managed-by-task-yaml` (409) | `schedule:update`, `schedule:cancel` or `notify:set` on something that `task.yaml` declares. Edit the file and deploy. `schedule:pause` and `schedule:resume` work. |
+| `on_finish.secret: …` or `webhook.secret: …`: the secret is not set, is too short, or cannot be opened (400) | The deploy checks the secret that the file names. The user stores a value of 32 characters or more with `ignitify secret:set <NAME> --stdin`, then deploy again. |
+| `on_finish.url: …` (400) | The platform cannot call that address. Use a public `https://` address. |
+| `task.yaml schedule '<name>': …` | That entry has a value the platform or the plan refuses (cron, zone, preset, a time limit, `execution`, the payload size). Fix the entry. |
+| `recurring schedules are not included in your current tier …` (403) | The plan sells no recurring schedules. Remove `schedules` from the file, or change the plan. |
 | `✗ Run refused — this bidirectional deployment already has a live VM.` | A task with inbound traffic runs one VM at a time. `--on-busy queue` waits for it. Behind a busy pinned VM a run is accepted, then fails with `bidirectional-busy`, even with `queue`: run it again when the pinned VM is free. |
 
 ## Before the request is sent
@@ -118,7 +123,8 @@ A user key holds only the permissions of its user's groups. `ignitify whoami` sh
 | `415 {"error":"the body must be JSON, …"}` | Send a JSON body with `content-type: application/json`. |
 | `404 {"error":"unknown hook"}` | The hook id is wrong or deleted. |
 | `409` on a hook call | The task has no `READY` deployment: deploy it; the hook keeps its URL and secret. Or (reason `deployment-not-bootable`) the deployment stored a run setting the plan no longer allows: fix `task.yaml` and deploy again. |
+| `503` with reason `hook-secret-unavailable` | The webhook's own secret cannot be used (missing, too short or unreadable). Not a signature fault: the sender keeps its code. The user stores a value with `secret:set`; the address stays. If `ignitify hook:list <task>` shows no secret name, the webhook was made with `hook:create` and the fault is on the platform side: prepare a support report. |
 | `413 {"error":"payload too large"}` | The body is over the payload limit; it is refused before the signature check. |
 | `429 {"error":"rate limited"}` | Too fast, or a plan run limit. No run started. |
 | `429 {"error":"the account cannot start a run now","reason":"account-limit"}` | The account cannot start a run now. It names no reason, because the caller may be a third party. No run started, and no `hook.refused` alert opens. The owner checks `ignitify notification:list --open` (for example a `credit.empty` alert). |
-| `notify url rejected: no-resolution` | The platform cannot resolve the host of the `notify:set` URL. Use a public host name. |
+| `notify url rejected: no-resolution` | The platform cannot resolve the host of the callback URL (`notify:set` or `on_finish`). Use a public host name. |

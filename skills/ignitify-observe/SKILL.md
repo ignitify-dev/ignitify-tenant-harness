@@ -53,7 +53,7 @@ One line per event, then how the run ended. Typical lines:
 | Cancel requested / Cancelled | A stop, with who asked. |
 | Failed | The end, with the cause (class and one sentence). |
 | Succeeded | The end, with a result. |
-| Callback delivered / Callback failed, will retry / Callback blocked | The `notify:set` call. |
+| Callback delivered / Callback failed, will retry / Callback blocked | The end-of-run callback (`on_finish` or `notify:set`). |
 
 Exit code: when the run has ended, `run:timeline` exits 0 only for `COMPLETED`. A live run read without `--follow` exits 0.
 
