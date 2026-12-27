@@ -189,7 +189,7 @@ curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-time
 
 ## Get a call when a run ends (notify)
 
-**In `task.yaml` (preferred):** `on_finish` with a `url` and the name of a stored secret. Each deploy sets it, so a code change does not lose it. Do not use it for a task that Terraform deploys (see `ignitify-terraform`). `notify:set` on that deployment is refused (`managed-by-task-yaml`): edit the file and deploy.
+**In `task.yaml` (preferred):** `on_finish` with a `url` and the name of a stored secret. Each deploy sets it, so a code change does not lose it. For a task that Terraform deploys, it needs provider 0.5.3 or later (see `ignitify-terraform`). `notify:set` on that deployment is refused (`managed-by-task-yaml`): edit the file and deploy.
 
 **By hand, for one deployment:** the user sets it, because it needs a signing secret on stdin (32 characters or more):
 
