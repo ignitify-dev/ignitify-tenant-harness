@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the Ignitify tenant harness for an AI client. No root, no npm.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ignitify-dev/ignitify-tenant-harness/v0.1.21/install.sh | sh -s -- --client claude-code
+#   curl -fsSL https://github.com/ignitify-dev/ignitify-tenant-harness/releases/latest/download/install.sh | sh -s -- --client claude-code
 #
 # Options:
 #   --client claude-code|generic   what to install (required)

@@ -34,17 +34,17 @@ The skills load when they apply. The commands are `/ignitify:diagnose-run <run-i
 
 ### Claude Code or any client, with the install script
 
-The script downloads one tagged release, checks its SHA-256, and copies files. It needs no root and no npm. It writes a manifest, so `--uninstall` removes exactly what it installed.
+The script installs the latest release. It downloads that release, checks its SHA-256, and copies files. It needs no root and no npm. It writes a manifest, so `--uninstall` removes exactly what it installed.
 
 ```sh
 # Claude Code: skills and commands into ~/.claude (or ./.claude with --scope project)
-curl -fsSL https://raw.githubusercontent.com/ignitify-dev/ignitify-tenant-harness/v0.1.21/install.sh | sh -s -- --client claude-code
+curl -fsSL https://github.com/ignitify-dev/ignitify-tenant-harness/releases/latest/download/install.sh | sh -s -- --client claude-code
 
 # Any other client: files into ./.ignitify-harness, then add the AGENTS.md block to your project
-curl -fsSL https://raw.githubusercontent.com/ignitify-dev/ignitify-tenant-harness/v0.1.21/install.sh | sh -s -- --client generic
+curl -fsSL https://github.com/ignitify-dev/ignitify-tenant-harness/releases/latest/download/install.sh | sh -s -- --client generic
 ```
 
-Options: `--version <tag>`, `--sha256 <hex>` (the checksum from the release notes; stronger than the published `.sha256` file), `--from <checkout>` (no download), `--force`, `--uninstall`. Read the script before you run it.
+Options: `--version <tag>` (an older release), `--sha256 <hex>` (the checksum from the release notes; stronger than the published `.sha256` file), `--from <checkout>` (no download), `--force`, `--uninstall`. Read the script before you run it.
 
 ### By hand
 
@@ -96,7 +96,7 @@ sh scripts/check-commands.sh            # every `ignitify <command> --flag` in t
 sh scripts/check-commands.sh --refresh  # rewrite cli/commands.txt from the installed CLI
 sh scripts/sync-clients.sh              # copy skills/ and prompts/ into the Claude Code plugin
 sh scripts/sync-clients.sh --check      # fail when the copies are stale
-sh scripts/release.sh v0.1.21            # build the release archive and checksum for a tag
+sh scripts/release.sh v0.1.21            # build the release archive, its checksum and install.sh for a tag
 bash scripts/publish.sh v0.1.21 notes.md   # check, tag, build, create the GitHub release and check its checksum
 ```
 

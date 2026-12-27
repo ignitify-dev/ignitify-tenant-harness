@@ -49,9 +49,12 @@ trap 'rm -f "$NOTES"' EXIT
   printf 'curl -fsSL https://raw.githubusercontent.com/%s/%s/install.sh | sh -s -- --client claude-code\n' "$REPO" "$TAG"
   printf '```\n\nSHA-256 of `%s-%s.tar.gz` (for `install.sh --sha256`):\n`%s`\n' "$NAME" "$TAG" "$SUM"
 } > "$NOTES"
-gh release create "$TAG" "dist/$NAME-$TAG.tar.gz" "dist/$NAME-$TAG.tar.gz.sha256" --title "$TAG" --notes-file "$NOTES"
+gh release create "$TAG" "dist/$NAME-$TAG.tar.gz" "dist/$NAME-$TAG.tar.gz.sha256" dist/install.sh --title "$TAG" --notes-file "$NOTES"
 
-# 5. Check: the release has both files, and the published checksum matches.
+# 5. Check: the release has the three files, the published checksum matches, and the public install
+# line (the latest release) serves the install.sh of this tag.
 gh release view "$TAG" --json assets -q '[.assets[].name]'
 GOT=$(curl -fsSL "https://github.com/$REPO/releases/download/$TAG/$NAME-$TAG.tar.gz" | shasum -a 256 | cut -d' ' -f1)
 if [ "$GOT" = "$SUM" ]; then echo "publish: OK ($TAG, checksum $SUM)"; else echo "publish: checksum MISMATCH: published $GOT, built $SUM" >&2; exit 1; fi
+curl -fsSL "https://github.com/$REPO/releases/latest/download/install.sh" | cmp - dist/install.sh || { echo "publish: the latest install.sh is not the one of $TAG" >&2; exit 1; }
+echo "publish: latest install.sh OK"
