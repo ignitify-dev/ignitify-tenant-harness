@@ -60,6 +60,7 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | Run stays `PENDING`, timeline "Queued: waiting for capacity" | No room right now | Wait; or `--on-busy reject` to fail fast. |
 | Run in `RETRYING` | A short-lived platform failure | Wait. It counts against limits. Repeats → support. |
 | `Error: … [concurrent-run-quota]` | All run slots in use | `ignitify quota`; wait or cancel a run (with consent). |
+| `Error: … [task-concurrency-limit]` | The task's own limit (`run.concurrency.limit` in `task.yaml`) is full | Wait or cancel a run (with consent). To change it, edit the file and deploy. |
 | `Error: … [run-unit-quota]` | Units full | A lighter preset, or wait. |
 | `Error: … [run-rate-quota]` | Too many runs in the window | Wait for the window. |
 | `Error: … [rate-limited]` | A script sends too fast | Slow down. |
@@ -77,6 +78,8 @@ For a task that fails often, start with `ignitify run:failures --days 7` and `ig
 | `Refusing to proceed: not a TTY` | A delete in a script | The user runs it in a terminal. Do not add `--yes`. |
 | A webhook answers 401 | The signature covers the body alone or other bytes, or the time header is missing or old | Sign `<timestamp>.<delivery-id>.<body>` and send the three headers (see `ignitify-runs`, "Start runs from another system"). |
 | The receiver refuses every callback | It checks a signature over the body alone | Check `<timestamp>.<delivery-id>.<raw body>` (see `ignitify-runs`, notify). |
+| A webhook answers 422 `delivery-id-reused` | The sender used an old delivery id with another body, often because it builds the body again for each retry | Retry with the same body bytes; a new event needs a new id. |
+| A webhook answers 429 or 403 `account-limit` | A limit or the credits (429), or the plan or the account (403). The answer does not say which | The owner checks `ignitify notification:list --open`, `ignitify quota`, `ignitify whoami`, and `run.concurrency.limit` in `task.yaml`. A limit that has cleared (runs at the same time, units, run rate, the task's own) leaves no notice. |
 | A webhook answers 404 | The hook was deleted | `ignitify hook:list <task>` (the hook belongs to the task, not to a deployment). |
 | Timeline "Callback blocked" | The callback URL (`on_finish` or `notify:set`) is not allowed | Use a public HTTPS address the platform can resolve. |
 | A webhook answers 503 `hook-secret-unavailable`, or a `hook.refused` notification says its secret is missing, too short or unreadable | The secret that `webhook` in `task.yaml` names cannot be used | `ignitify hook:list <task>` shows the secret's name. The user stores a value of 32 characters or more with `secret:set`. The address stays, no deploy is needed. If no secret name shows, the webhook was made with `hook:create` and the fault is on the platform side: prepare a support report. |

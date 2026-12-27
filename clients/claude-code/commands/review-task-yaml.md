@@ -27,6 +27,7 @@ Then read `task.yaml` and the entry file, and check:
 - the preset, `storage_mib`, `timeout_sec` and residency fit the work and the plan; flag `residency: pinned` and large disks as cost;
 - `schedules`: the times and zones are what the user expects, no payload holds a secret, and no schedule made by hand does the same work (the task would run twice);
 - `webhook` and `on_finish` name a stored secret, never a value;
+- a task with a `webhook`, or one that calls a small database or API, has a fitting `run.concurrency.limit`; with a low limit the sender must send a refused call again;
 - no secret, `.env` or credential file would be uploaded; flag any `*.pem`, `*.key` or `id_rsa*` file in the `task:pack` list (it is uploaded and kept in the image).
 
 Report the findings as a short list, most serious first, each with the fix. Change no file unless the user asks.

@@ -1,6 +1,6 @@
 ---
 name: ignitify-runs
-description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --deadline-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs (hook:create, signing); end-of-run callbacks (notify:set); schedules, webhook and on_finish declared in task.yaml; run:cancel; and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
+description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --deadline-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs (hook:create, signing); end-of-run callbacks (notify:set); schedules, webhook and on_finish declared in task.yaml; run:cancel; starting runs from an application with the TypeScript SDK (@ignitify/sdk); and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
 license: Apache-2.0
 ---
 
@@ -169,23 +169,30 @@ curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-time
 ```
 
 - **A signature over the body alone is refused with 401.** Code that signs in that way must change to the three headers.
-- **A repeated call.** A call with a delivery id that the webhook already took gets the same run. Use the same id for a retry (with a new time and a new signature), and a new id for each call that must start a run.
-- **With no delivery id**, sign `<timestamp>..<body>` (two dots). Then the same body on the same webhook starts one run in 24 hours.
+- **A repeated call.** The same delivery id with the same body gets 202 and the first run. For a retry, send the same body bytes again with the same id (with a new time and a new signature). The same id with another body gets 422 and starts no run, so do not build the body again for each try (for example with a new "sent at" time). Use a new id for each new event. The platform remembers an id for at least 24 hours; after that, the same id can start a second run.
+- **With no delivery id**, sign `<timestamp>..<body>` (two dots). Then the same body on the same webhook gets the first run again for at least 24 hours, sometimes longer. If an equal body can be a new event, for example a daily `{}`, send a delivery id.
 
 | Answer | Meaning |
 | :-- | :-- |
-| 202 | A run started. The body has `run_id`. |
+| 202 | A run started, or a repeated call got the first run. The body has `run_id`. |
 | 401 | Bad signature, a missing or old `x-ignitify-timestamp`, or a delivery id that is not allowed. The answer says which. |
 | 404 | Unknown hook (deleted, or a typo in the URL). |
 | 413 | Body over the payload limit. |
 | 415 | The body is not JSON, or the content type is not `application/json`. |
-| 429 | Rate limit or the plan's run limit. No run started. |
+| 403 `account-limit` | The plan or the account does not allow this run. A retry does not help: only the owner can change it. |
+| 409 | `no-ready-deployment`: send it again when a deploy is `READY`. `deployment-not-bootable`: a retry does not help; the owner fixes `task.yaml` and deploys again. |
+| 422 `delivery-id-reused` | The id belongs to a call with another body. No run started. Use a new id for a new event. |
+| 429 `rate-limited` | Too many calls. Wait for the `Retry-After` time. No run started. |
+| 429 `account-limit` | A limit is full (the plan's or the task's `run.concurrency.limit`), or there are no credits. No run started. The same call, with the same id, can work later. |
+| 503 `admission-busy` | The platform was busy or had no room. No run started. Send the same call again later, after the `Retry-After` time if there is one. Do the same for any other 503, except the one below. |
 | 503 `hook-secret-unavailable` | The webhook's own secret cannot be used. The sender did nothing wrong. See `ignitify-troubleshooting`. |
 
+- **The platform does not keep a refused call.** If the sender does not send it again, the event is lost. When there is no `Retry-After`, the sender waits a little longer before each new try.
+- **The sender never learns which limit it was,** because it may be a third party. The owner looks at `ignitify notification:list --open` (`hook.refused`, a spent monthly limit, credits) and `ignitify quota`. A limit that clears on its own (runs at the same time, units, run rate, the task's own limit) opens no notice.
 - A webhook belongs to the task. Each run it starts uses the task's newest `READY` deployment, so a new deploy keeps the URL and the secret. With no `READY` deployment, a delivery is refused with 409.
 - Webhooks need a plan that allows them (`ignitify whoami`, the `may_…` lines). Otherwise `hook:create`, and a deploy whose file has `webhook` or `on_finish`, get a 403.
 - `hook:delete` removes a webhook. While `task.yaml` still has `webhook`, the next deploy makes a new one with a new address.
-- A webhook run uses the preset, the time limit, the deadline and `execution` (with `storage_mib`) that the deployment stored from its `task.yaml`. If a stored time limit or disk is now above the plan's limit, a delivery is refused with 409 `deployment-not-bootable`; a capability the plan no longer has gives 403. Fix `task.yaml` and deploy again.
+- A webhook run uses the preset, the time limit, the deadline and `execution` (with `storage_mib`) that the deployment stored from its `task.yaml`. If a stored time limit or disk is now above the plan's limit, a delivery is refused with 409 `deployment-not-bootable`; a capability the plan no longer has gives 403 `account-limit`. Fix `task.yaml` and deploy again.
 
 ## Get a call when a run ends (notify)
 
@@ -213,6 +220,29 @@ ignitify run:cancel <run-id> --force      # kill now; also needed for a run on a
 
 Ask the user first. `run:delete` deletes the record only and does not stop a live run.
 
+## Start runs from the user's own application
+
+When the user's application must start runs, do not make it call the `ignitify` command. For a TypeScript or JavaScript server, use the SDK `@ignitify/sdk` (Node 22.13 or newer).
+
+```ts
+import { Ignitify } from '@ignitify/sdk';
+
+const ignitify = new Ignitify(); // reads IGNITIFY_API_KEY
+const run = await ignitify.runs.start(
+  { task: 'make-invoice', payload: { order_id: orderId } },
+  { idempotencyKey: `make-invoice:${orderId}` }, // from the event, never random
+);
+```
+
+- `runs.startAndWait` waits for the end. A failed run is a result, not an exception: check `run.status`.
+- `verifyCallback` checks the signature and the time of a callback. `signWebhook` signs a webhook call.
+- **On a server only,** never in a browser and never inside a task. The owner gives the application its own user key with only the permissions it needs, from its secret store.
+- The version is below 1.0.0, so a minor version can change names: pin it.
+- An application in another language can use a webhook (above).
+- For your own work as an AI client, keep to the `ignitify` CLI. Do not write an SDK script to get past a rule of these skills.
+
+SDK guides: https://ignitify.dev/sdk
+
 ## Build flows (chain runs, flow shapes)
 
 A run does one step. Something outside the VM starts the next step. **Never write a task that starts runs, and never put an API key in a task**, also not to read another run.
@@ -225,10 +255,10 @@ Chain runs (https://ignitify.dev/docs/flows/chain-runs):
 
 Flow shapes (https://ignitify.dev/docs/flows/flow-shapes):
 
-- **Fan-out.** The orchestrator or a script starts one run per part, a key per part. Above the plan's run limit a start gets `API 429`: start a few at a time.
+- **Fan-out.** The orchestrator or a script starts one run per part, a key per part. Above the plan's run limit a start gets `API 429`: start a few at a time. To keep room for the user's other tasks, set `run.concurrency.limit` in this task's `task.yaml`.
 - **Fan-in.** The orchestrator keeps the run ids, waits until each is final (`run:get`), then combines the results. Large parts go to the user's own database.
 - **Branch and loop.** The task returns the branch or "again"; the caller starts it, counts, and stops at a maximum.
-- **One at a time.** The orchestrator starts the next run after the last one ended; or a schedule with `--overlap skip`; or a bidirectional task with `on_busy: queue` (runs in turn on one VM and, with `state: across-runs`, share its memory; behind a busy pinned VM a run fails with `bidirectional-busy`).
+- **One at a time.** `run.concurrency.limit: 1` in `task.yaml` (see `ignitify-task-authoring`): a second `task:run` or webhook call is refused, not queued, and a schedule waits for room. It is not a strict lock. Other ways: the orchestrator starts the next run after the last one ended; or a schedule with `--overlap skip`; or a bidirectional task with `on_busy: queue` (runs in turn on one VM and, with `state: across-runs`, share its memory; behind a busy pinned VM a run fails with `bidirectional-busy`).
 
 Practices for every flow:
 
@@ -243,7 +273,7 @@ Practices for every flow:
 - A payload with shell quoting errors. Put JSON in single quotes.
 - A big payload. Pass a link; the limit is small (see `ignitify-limits-and-cost`).
 - Treating a run with no `--wait` as finished. It is `PENDING`.
-- `--on-busy queue` does not wait for the plan's run limits. Those give `API 429` at once.
+- `--on-busy queue` does not wait for the plan's run limits or for `run.concurrency.limit`. Those give `API 429` at once.
 - A second `task:run` after a timeout of the CLI call with no `--idempotency-key`. Use a key from the first try; without one, check `run:list` first.
 
 Docs: https://ignitify.dev/docs/guides/pass-input-and-read-results

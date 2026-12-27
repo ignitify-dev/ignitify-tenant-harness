@@ -50,6 +50,7 @@ A workspace pays in one of two ways: a monthly plan, or pay as you go with credi
 | Limit | Checked | When hit |
 | :-- | :-- | :-- |
 | Running VMs (run slots) | at each run | `API 429 concurrent-run-quota` |
+| The task's own run limit (`run.concurrency.limit` in `task.yaml`, not a plan limit) | at each run of that task | `API 429 task-concurrency-limit` |
 | Units (only some plans) | at each run; a run uses its preset's weight | `API 429 run-unit-quota` |
 | Runs per window | at each run | `API 429 run-rate-quota` |
 | API requests per second | each request | `API 429 API request rate limit exceeded` |

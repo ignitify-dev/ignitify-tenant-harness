@@ -1,6 +1,6 @@
 ---
 name: ignitify-task-authoring
-description: Write or change an Ignitify task - the task.yaml file (schema_version, slug, runtime, entry, execution nature, network, secrets, run defaults, schedules, on_finish, webhook, build with system_packages) and the task code with run(payload, ctx) for the node, python, go and rust runtimes. Use it when the user wants a new task, asks what a task.yaml field means, or a task.yaml check fails.
+description: Write or change an Ignitify task - the task.yaml file (schema_version, slug, runtime, entry, execution nature, network, secrets, run defaults, run limit, schedules, on_finish, webhook, build with system_packages) and the task code with run(payload, ctx) for the node, python, go and rust runtimes. Use it when the user wants a new task, asks what a task.yaml field means, or a task.yaml check fails.
 license: Apache-2.0
 ---
 
@@ -77,6 +77,7 @@ run:
   preset: std.micro        # VM size; stored at deploy, used by every run that names none
   timeout_sec: 120         # silence budget in seconds; stored at deploy, like preset
   deadline_sec: 600        # the most seconds one try of a run may last; stored at deploy
+  concurrency: { limit: 3 } # the most active runs of this task at the same time, below
 schedules: [ … ]           # recurring runs, below
 on_finish: { … }           # a callback when a run ends, below
 webhook: { … }             # a URL that starts runs, below
@@ -160,6 +161,16 @@ webhook:
 - **The plan must allow them.** `schedules` needs `max_schedules` above 0; `webhook` and `on_finish` need webhooks (`ignitify whoami`). Else the whole deploy is refused (403), also the code. `task:validate` and `task:deploy --check` do not see this. The Free plan has neither.
 - Never put a secret in a `payload`: the file is in the user's code repository.
 - What the deploy does with these keys, and which permissions the key needs: `ignitify-deploy`. How to pause, change or remove a schedule, and how senders sign: `ignitify-runs`.
+
+### run.concurrency: a run limit for the task
+
+`run.concurrency.limit` (1 to 1000) is the most runs of this task that may be active at the same time. No key: only the plan's limits apply. Use it to keep one busy task from taking all run slots, or to protect a database or an API that the task calls. CLI 3.15 and older refuse a file with this key.
+
+- **It counts every active run of the task:** queued, running, and waiting for a platform retry, over all its deployments. With `limit: 1` there is no queue.
+- **When it is full:** `task:run` is refused with `task-concurrency-limit`. A webhook call gets 429 `account-limit`, and the event is lost if the sender does not send it again. A schedule waits for a limited time, then the slot is missed (`schedule.missed`).
+- **It is not a strict lock.** After a cancel or a timeout, the old VM can live for some seconds beside the next run. A platform retry waits at most 1 hour for room, then starts anyway. If two runs at the same time do harm, use a lock in the user's own database too.
+- **A change needs a deploy, but no new build.** A run uses the limit of its own deployment. A lower limit stops no run.
+- It cannot raise the plan's limits, and there is no limit per customer or per payload value.
 
 ### build.system_packages
 
