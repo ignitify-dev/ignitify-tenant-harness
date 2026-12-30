@@ -153,12 +153,12 @@ webhook:
 | :-- | :-- |
 | `schedules[]` | Also takes `overlap` (`skip`, the default, or `allow`), `preset`, `timeout_sec` and `deadline_sec`, with the same meaning as the flags of `schedule:create`. It also takes `execution`: that block **replaces** the whole `execution` of the task for these runs, so write every key again (`network` too), or leave it out. |
 | `on_finish` | `url` and `secret` are both required. The platform signs each callback with the secret. |
-| `webhook` | `secret` is required. The senders sign their calls with it. A task has one declared webhook. |
-| `secret` in both | The user stores the value first (32 characters or more), or the deploy is refused. Do not list the name in `secrets:` unless the task code must read it. See `ignitify-secrets`. |
+| `webhook` | A task has one declared webhook. `verify` says who checks each call: leave it out for the user's own sender, or name a provider (`stripe`, `github`, …), `standard-webhooks`, `token` or `task`. `secret` is required, but refused with `task`. The values, `header`, `payload` and what the task gets: `ignitify-runs`, "Take events straight from a provider". CLI 3.17 and older refuse `verify`, `header` and `payload`. |
+| `secret` in both | A name. The user stores the value first (32 characters or more), or the deploy is refused. Do not list the name in `secrets:` unless the task code must read it. See `ignitify-secrets`. |
 | `run.deadline_sec` | Limits one try of a run, also when the task still sends heartbeats. After a platform retry the clock starts again. A schedule entry, or `task:run --deadline-sec`, can name its own. It never makes a run longer: the wall-clock cap (`duration`, above) still applies, and a `short` task with no sign of life still ends at `timeout_sec`. |
 
 - **Ask before you add, change or remove `schedules`, `webhook` or `on_finish`.** Each schedule slot and each webhook call starts a paid run with no further question; `on_finish` sends each run's id and status to its URL. Show the next fire times first (`ignitify schedule:preview`; it needs `schedules.write`, so with a read-only key give the user the command).
-- **The plan must allow them.** `schedules` needs `max_schedules` above 0; `webhook` and `on_finish` need webhooks (`ignitify whoami`). Else the whole deploy is refused (403), also the code. `task:validate` and `task:deploy --check` do not see this. The Free plan has neither.
+- **The plan must allow them.** `schedules` needs `max_schedules` above 0; `webhook` and `on_finish` need webhooks (`ignitify whoami --full`). Else the whole deploy is refused (403), also the code. `task:validate` and `task:deploy --check` do not see this. The Free plan has neither.
 - Never put a secret in a `payload`: the file is in the user's code repository.
 - What the deploy does with these keys, and which permissions the key needs: `ignitify-deploy`. How to pause, change or remove a schedule, and how senders sign: `ignitify-runs`.
 
@@ -186,7 +186,7 @@ Bare Debian (bookworm, main) names: lower case, no version, no path, at most 64 
 
 ## Payload and result size
 
-Both are small and the same on every plan. `ignitify whoami --json` gives the current numbers (`limits.max_payload_bytes`, `limits.max_result_bytes`). A result over the limit fails the run. For more data, write it to your own storage from the task and return a link.
+Both are small and the same on every plan. `ignitify whoami --json` gives the current numbers (`limits.max_payload_bytes`, `limits.max_result_bytes`). A result over the limit fails the run. The body of a webhook call may be larger, up to 64 KiB (`limits.max_webhook_body_bytes`). A JSON payload may have at most 100 nested levels. For more data, write it to your own storage from the task and return a link.
 
 ## Check your work
 
@@ -203,6 +203,7 @@ Both are small and the same on every plan. `ignitify whoami --json` gives the cu
 - A large file as payload. Pass a link.
 - `ctx.chunk()` with `interaction: boundary-only`: the chunks never reach the caller.
 - A secret value in `on_finish.secret` or `webhook.secret`. Both take the NAME of a stored secret.
+- A task with `webhook.verify` that reads the event from `payload`. The event is the text in `payload.raw_body`: parse it first.
 - A bidirectional task that never calls `ctx.ready()`: the run fails.
 
 Docs: https://ignitify.dev/docs/reference/task-yaml

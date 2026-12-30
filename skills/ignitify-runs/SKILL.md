@@ -1,6 +1,6 @@
 ---
 name: ignitify-runs
-description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --deadline-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs (hook:create, signing); end-of-run callbacks (notify:set); schedules, webhook and on_finish declared in task.yaml; run:cancel; starting runs from an application with the TypeScript SDK (@ignitify/sdk); and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
+description: Start and control Ignitify runs - task:run with --payload, --wait, --timeout-sec, --deadline-sec, --on-busy, --deployment, --at and --idempotency-key; run statuses; safe retries with no duplicate run; scheduled runs, one-time (--at) and recurring (schedule:create with a cron expression, schedule:update, schedule:show, schedule:pause, schedule:resume, schedule:list, schedule:cancel); webhooks that start runs, also straight from Stripe, GitHub and other providers (webhook.verify, hook:create, signing); end-of-run callbacks (notify:set); schedules, webhook and on_finish declared in task.yaml; run:cancel; starting runs from an application with the TypeScript SDK (@ignitify/sdk); and flows built from runs (chain runs, fan-out, fan-in, branch, loop, one at a time). Use it when the user wants to run a task, pass input, run later, trigger from another system, chain steps into a flow, or stop a run.
 license: Apache-2.0
 ---
 
@@ -143,17 +143,19 @@ The run uses the preset, the time limit, the deadline and `execution` that the d
 
 There are two ways to make a webhook:
 
-- **In `task.yaml` (preferred).** The user stores a signing secret, and the file names it: `webhook: { secret: HOOK_SECRET }`. The deploy creates the webhook, and no secret is printed. A new value with `secret:set` works at once and the address stays.
+- **In `task.yaml` (preferred).** The user stores a signing secret, and the file names it: `webhook: { secret: HOOK_SECRET }`. The deploy creates the webhook, and no secret is printed. A new value with `secret:set` works at once and the address stays. Only this way can take events straight from a provider such as Stripe or GitHub (below).
 - **By hand.** The user runs `hook:create`. Do not run it yourself: its reply shows a signing secret once, and that secret must not go into your context.
 
 A task that has both has two addresses, and both work. Move the senders, then the user deletes the old one.
 
 ```sh
 ignitify hook:create <slug>   # the user runs this
-ignitify hook:list <slug>     # safe to run: the address, the secret's name when task.yaml declares it, the deployment it runs now
+ignitify hook:list <slug>     # safe to run: the address, how calls are checked, the secret's name when task.yaml declares it, the deployment it runs now
 ```
 
-The sender sends three headers with each call, and `content-type: application/json`. The body becomes the run payload.
+### Take events from the user's own sender
+
+This is the default check: `verify` is not in the file. The sender sends three headers with each call, and `content-type: application/json`. The body becomes the run payload.
 
 | Header | Value |
 | :-- | :-- |
@@ -172,15 +174,66 @@ curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-time
 - **A repeated call.** The same delivery id with the same body gets 202 and the first run. For a retry, send the same body bytes again with the same id (with a new time and a new signature). The same id with another body gets 422 and starts no run, so do not build the body again for each try (for example with a new "sent at" time). Use a new id for each new event. The platform remembers an id for at least 24 hours; after that, the same id can start a second run.
 - **With no delivery id**, sign `<timestamp>..<body>` (two dots). Then the same body on the same webhook gets the first run again for at least 24 hours, sometimes longer. If an equal body can be a new event, for example a daily `{}`, send a delivery id.
 
+### Take events straight from a provider
+
+`webhook.verify` in `task.yaml` says who checks each call. The provider calls the address with its own signature; no server of the user stands between. It needs ignitify CLI 3.18.0, and a deploy with `task.yaml`: `hook:create` cannot do it.
+
+| Who sends | `verify` | Also in the file |
+| :-- | :-- | :-- |
+| Stripe, GitHub, Shopify, Linear, Vercel, Sentry, Cal.com, Calendly | `stripe`, `github`, `shopify`, `linear`, `vercel`, `sentry`, `cal-com`, `calendly` | `secret` |
+| A service that signs in the Standard Webhooks format, for example Clerk or Resend | `standard-webhooks` | `secret`: `whsec_` and then base64 |
+| A service that puts a plain secret in a header, for example a Telegram bot | `token` | `secret`, and `header`: its name, in lower case |
+| Any other service | `task` | No `secret`: the task checks the call itself |
+
+```yaml
+webhook:
+  verify: github
+  secret: GITHUB_WEBHOOK_SECRET   # a secret NAME, never the value
+```
+
+**What the task gets.** Not the event itself, but the whole call. Parse the text:
+
+```js
+// payload: { received_at: 1798765432, headers: { "x-github-event": "push", … }, raw_body: "{…}" }
+const event = JSON.parse(payload.raw_body);
+const kind = payload.headers['x-github-event'];   // GitHub, Shopify and Sentry name the event only in a header
+```
+
+Header names are in lower case. The signature that the platform checked is not in them. A `task:run` of such a task must send the same shape. With the default check the run gets the JSON body, as before; `payload: raw` in `webhook` gives the shape above there too.
+
+**Set it up.** The user runs the secret commands and works in the settings of the provider.
+
+1. The user stores a secret. When the provider lets the user choose it (GitHub, Cal.com, Telegram), it is the real one. When the provider makes it and shows it later (Stripe), it is a temporary one:
+   ```sh
+   openssl rand -hex 32 | ignitify secret:set STRIPE_WEBHOOK_SECRET --stdin
+   ```
+   For `standard-webhooks`, the temporary value is `whsec_` and then `openssl rand -base64 32`.
+2. Deploy, with consent. `ignitify hook:list <slug>` shows the address. The user gives it to the provider.
+3. The user stores the secret of the provider with `secret:set`. It works at once. A call before that gets 401, and some providers switch a webhook off after repeated failures.
+
+**Take care:**
+
+- **`verify: task` checks nothing.** Anyone who has the address can start a run, and it costs. The task must check the signature first, on `raw_body`, and stop when it is wrong. Compare a signed time with `received_at`, not with the clock of the run. Set `run.concurrency.limit`. Tell the user before you choose it.
+- **Make the task safe to run twice.** The platform finds a repeated call for at least 24 hours: by the signed id with `standard-webhooks`, by the body and the kind of event with `github`, `shopify` and `sentry`, and by the body with every other value. A provider that changes the body when it sends again can start a second run.
+- **The run stores the event and its headers.** A person who may read the run can read them.
+- GitHub: the content type must be `application/json`. It sends a `ping` event at setup, which starts a run, and it does not send a failed call again by itself.
+- Stripe: use `stripe`, not `standard-webhooks`, although its secret also starts with `whsec_`.
+- Slack and Discord ask for a special answer when the address is saved. The platform cannot give it: they need a small server of the user in front.
+- A task has one declared webhook. For two providers, make two tasks.
+
+### Answers to a sender
+
 | Answer | Meaning |
 | :-- | :-- |
-| 202 | A run started, or a repeated call got the first run. The body has `run_id`. |
+| 202 (200 for every other `verify`) | A run started, or a repeated call got the first run. The body has `run_id`. |
+| 400 | The body is not a JSON object or list, is not UTF-8 text, or has more than 100 nested levels. |
 | 401 | Bad signature, a missing or old `x-ignitify-timestamp`, or a delivery id that is not allowed. The answer says which. |
 | 404 | Unknown hook (deleted, or a typo in the URL). |
-| 413 | Body over the payload limit. |
+| 413 | Body over 64 KiB. |
 | 415 | The body is not JSON, or the content type is not `application/json`. |
 | 403 `account-limit` | The plan or the account does not allow this run. A retry does not help: only the owner can change it. |
 | 409 | `no-ready-deployment`: send it again when a deploy is `READY`. `deployment-not-bootable`: a retry does not help; the owner fixes `task.yaml` and deploys again. |
+| 431 `headers-too-large` | The headers for the run are over 4 KiB together. |
 | 422 `delivery-id-reused` | The id belongs to a call with another body. No run started. Use a new id for a new event. |
 | 429 `rate-limited` | Too many calls. Wait for the `Retry-After` time. No run started. |
 | 429 `account-limit` | A limit is full (the plan's or the task's `run.concurrency.limit`), or there are no credits. No run started. The same call, with the same id, can work later. |
@@ -190,7 +243,7 @@ curl -X POST "$HOOK_URL" -H "content-type: application/json" -H "x-ignitify-time
 - **The platform does not keep a refused call.** If the sender does not send it again, the event is lost. When there is no `Retry-After`, the sender waits a little longer before each new try.
 - **The sender never learns which limit it was,** because it may be a third party. The owner looks at `ignitify notification:list --open` (`hook.refused`, a spent monthly limit, credits) and `ignitify quota`. A limit that clears on its own (runs at the same time, units, run rate, the task's own limit) opens no notice.
 - A webhook belongs to the task. Each run it starts uses the task's newest `READY` deployment, so a new deploy keeps the URL and the secret. With no `READY` deployment, a delivery is refused with 409.
-- Webhooks need a plan that allows them (`ignitify whoami`, the `may_…` lines). Otherwise `hook:create`, and a deploy whose file has `webhook` or `on_finish`, get a 403.
+- Webhooks need a plan that allows them (`ignitify whoami --full`, the `may_…` lines). Otherwise `hook:create`, and a deploy whose file has `webhook` or `on_finish`, get a 403.
 - `hook:delete` removes a webhook. While `task.yaml` still has `webhook`, the next deploy makes a new one with a new address.
 - A webhook run uses the preset, the time limit, the deadline and `execution` (with `storage_mib`) that the deployment stored from its `task.yaml`. If a stored time limit or disk is now above the plan's limit, a delivery is refused with 409 `deployment-not-bootable`; a capability the plan no longer has gives 403 `account-limit`. Fix `task.yaml` and deploy again.
 

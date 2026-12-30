@@ -36,7 +36,8 @@ Read `ignitify-getting-started` first. You handle secret NAMES. The user handles
 
 `task.yaml` can name a stored secret that signs webhook calls or callbacks (see `ignitify-task-authoring`).
 
-- The user stores it **before** the deploy, with 32 characters or more. The deploy refuses a name with no value or a short one.
+- The user stores it **before** the deploy, with 32 characters or more. The deploy refuses a name with no value or a short one. With `webhook.verify: standard-webhooks` the value must also be `whsec_` and then base64.
+- When a provider makes the secret and shows it only after it has the address, the user first stores a temporary value of the right form, deploys, gives the address to the provider, and then stores the real value (see `ignitify-runs`, "Take events straight from a provider").
 - The sender and the receiver need the same value, and no command shows a stored value again. The user keeps a copy in their own secret store:
   ```sh
   openssl rand -hex 32 > hook-secret.txt
@@ -44,14 +45,14 @@ Read `ignitify-getting-started` first. You handle secret NAMES. The user handles
   ```
   The user runs both commands, outside the task folder, and deletes the file after that. Do not read it.
 - Do not list the name in `secrets:`, unless the task code must read the value.
-- A new value works at once, with no deploy. The user changes the sender or the receiver at the same moment.
+- A new value works at once, with no deploy, and the old one stops at once. For a webhook, `ignitify secret:set HOOK_SECRET --stdin --keep-old 24h` also accepts calls signed with the old value for that time, from 1h to 7d, so no call is lost while the sender changes. Runs and callbacks use the new value at once. Never use it when the old value leaked.
 - A deleted or too short secret stops the webhook (`503`) and the callbacks. A good value repairs it, and the address stays.
 
 ## Check
 
 - `ignitify secret:list` shows the names and update times. It is safe to run.
 - A run fails if a declared name has no value. Compare `secrets:` in `task.yaml` with `ignitify secret:list`.
-- `ignitify whoami` shows `max_secrets` for the plan.
+- `ignitify whoami --full` shows `max_secrets` for the plan.
 
 ## Rules
 

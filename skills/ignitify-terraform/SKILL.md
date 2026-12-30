@@ -66,7 +66,7 @@ Points to get right:
 - **Notify.** `notify_url` (https) needs `notify_secret_wo` (32 characters or more). Raise `notify_secret_wo_version` to send a new secret.
 - **One owner for each thing.** `task.yaml` can also declare `schedules`, `webhook` and `on_finish`, and a deployment made by Terraform applies them too.
   - **Callback: use `on_finish` in the file or `notify_url`, not both.** `on_finish` needs provider 0.5.3 or later: the file owns the callback, `notify_url` stays null and the plan is empty. With both set, the apply fails (`managed-by-task-yaml`), also for the same URL: keep one. To move the callback, change both places in one apply. Provider 0.5.2 and older cannot work with `on_finish`: each later apply fails. Update the provider (`terraform init -upgrade`), or use `notify_url` only.
-  - **Schedules and webhook: use the file or Terraform, not both.** A schedule in both places fires twice. A webhook in both places has two addresses.
+  - **Schedules and webhook: use the file or Terraform, not both.** A schedule in both places fires twice. A webhook in both places has two addresses. `ignitify_hook` makes only a webhook with the platform's own signature: for events straight from a provider (`webhook.verify`), use the file.
   - When the file has `schedules` or `webhook`, the key also needs `schedules.write` or `hooks.write`. The signing secret of `webhook` or `on_finish` must exist before the upload: `depends_on = [ignitify_secret.<name>]` on the deployment.
 
 ## Secret values never enter the plan or the state

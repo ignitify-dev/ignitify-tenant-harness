@@ -46,7 +46,7 @@ Only for a workspace that pays as it goes (the `tier` line of `ignitify whoami` 
 
 | You see | Meaning and fix |
 | :-- | :-- |
-| `Error: API 403: {"error":"webhooks are not included in your current tier (capability 'may_use_webhooks' …)"}` | The plan does not allow it. `ignitify whoami` lists the `may_…` lines. |
+| `Error: API 403: {"error":"webhooks are not included in your current tier (capability 'may_use_webhooks' …)"}` | The plan does not allow it. `ignitify whoami --full` lists the `may_…` lines. |
 | `Error: task.yaml: unknown run.preset "…" (valid: …)` | Use a name from the list. |
 | A `task.yaml` line naming a field (`task:validate` or `task:deploy`) | A value the platform cannot honour. Fix the named field. Pins and inbound network need a plan that allows them. A value above the plan (`storage_mib`, and the ceilings the docs name) is refused, not lowered; `inbound_max_concurrent` above its ceiling is lowered. |
 | `Error: API 400: {"error":"execution.storage_mib=… exceeds the scratch limit (… MiB)"}` | Declare at most the plan's scratch limit (`ignitify whoami`). |
@@ -66,6 +66,7 @@ Only for a workspace that pays as it goes (the `tier` line of `ignitify whoami` 
 | `Error: API 401` | The key is wrong, revoked or expired. The user runs `ignitify login`. |
 | `Error: unknown flag --… for <command>. Did you mean …?` | `ignitify help <command>`. |
 | `Error: payload is N bytes; the limit is M bytes` | Pass a link, not the data. |
+| A payload with more than 100 nested levels is refused | Make the JSON flatter, or pass a link to a file. |
 | `Error: --wait cannot be used with --at …` | A scheduled run has no run id yet. Drop `--wait`. |
 | `Error: at must be in the future` | Give a future ISO 8601 time. |
 | `Cannot reach <address> (<reason>)` | No HTTP answer: the reason names DNS, refused connection, timeout or TLS. Check the network. |
@@ -118,17 +119,19 @@ A user key holds only the permissions of its user's groups. `ignitify whoami` sh
 
 | You see | Meaning and fix |
 | :-- | :-- |
-| `401 {"error":"invalid signature", …}` | The signature must cover `<timestamp>.<delivery-id>.<body>`, not the body alone, with the exact body bytes and the webhook's own secret. The headers and an example are in `ignitify-runs`, "Start runs from another system". |
+| `401 {"error":"invalid signature", …}` | For a provider webhook (`webhook.verify`): the check or the stored secret is not the one of the provider. For the user's own sender: the signature must cover `<timestamp>.<delivery-id>.<body>`, not the body alone, with the exact body bytes and the webhook's own secret. The headers and an example are in `ignitify-runs`, "Start runs from another system". |
 | `401 {"error":"missing or stale x-ignitify-timestamp: …"}` | Send `x-ignitify-timestamp` in Unix seconds, within 300 seconds of the server clock. Check the sender's clock. A retry needs a new time and a new signature. |
 | `401 {"error":"invalid x-ignitify-delivery: …"}` | Use 1 to 200 visible ASCII characters, with no `.` and no spaces. |
 | `415 {"error":"the body must be JSON, …"}` | Send a JSON body with `content-type: application/json`. |
+| `400` on a hook call | The body is not a JSON object or list, is not UTF-8 text, or has more than 100 nested levels. Fix the sender. |
+| `431` with reason `headers-too-large` | The headers that the run would get are over 4 KiB together. Send fewer headers. |
 | `404 {"error":"unknown hook"}` | The hook id is wrong or deleted. |
-| `409` on a hook call | The task has no `READY` deployment: deploy it; the hook keeps its URL and secret. Or (reason `deployment-not-bootable`) the deployment stored a run setting the plan no longer allows: fix `task.yaml` and deploy again. |
-| `503` with reason `hook-secret-unavailable` | The webhook's own secret cannot be used (missing, too short or unreadable). Not a signature fault: the sender keeps its code. The user stores a value with `secret:set`; the address stays. If `ignitify hook:list <task>` shows no secret name, the webhook was made with `hook:create` and the fault is on the platform side: prepare a support report. |
+| `409` on a hook call | The task has no `READY` deployment: deploy it; the hook keeps its URL and secret. Or (reason `deployment-not-bootable`) the deployment stored a run setting the plan no longer allows: fix `task.yaml` and deploy again. With `verify: task` the same reason also means that the deployment that serves now does not declare `verify: task` itself, for example after a rollback: deploy the current file again. |
+| `503` with reason `hook-secret-unavailable` | The webhook's own secret cannot be used (missing, too short, of the wrong form or unreadable). Not a signature fault: the sender keeps its code. The user stores a value with `secret:set`; the address stays. If `ignitify hook:list <task>` shows no secret name, the webhook was made with `hook:create` and the fault is on the platform side: prepare a support report. |
 | `422` with reason `delivery-id-reused` | The delivery id came before with another body. No run started, and the first run stays. For a retry, send the same body bytes. For a new event, use a new id. |
-| `413 {"error":"payload too large"}` | The body is over the payload limit; it is refused before the signature check. |
+| `413 {"error":"payload too large"}` | The body is over 64 KiB; it is refused before the signature check. Let the sender send a smaller event, or a link. |
 | `429` with reason `rate-limited` | The sender calls too fast. No run started. Wait for the `Retry-After` time. |
 | `429 {"error":"the account cannot start a run now","reason":"account-limit"}` | A limit is full (the plan's or the task's own), or there are no credits. It does not say which, because the caller may be a third party. No run started. The same call can work later. The owner checks `ignitify quota`, `run.concurrency.limit` in `task.yaml`, and `ignitify notification:list --open` (for example a `credit.empty` alert). |
-| `403` with reason `account-limit` | The plan or the account does not allow this run. A retry does not help. The owner checks `ignitify whoami` (the `may_…` lines) and `ignitify notification:list --kind hook.refused`. |
+| `403` with reason `account-limit` | The plan or the account does not allow this run. A retry does not help. The owner checks `ignitify whoami --full` (the `may_…` lines) and `ignitify notification:list --kind hook.refused`. |
 | `503` with reason `admission-busy` | The platform was busy or had no room. No run started. Send the same call again later, after the `Retry-After` time if there is one. |
 | `notify url rejected: no-resolution` | The platform cannot resolve the host of the callback URL (`notify:set` or `on_finish`). Use a public host name. |

@@ -1,4 +1,4 @@
-# cli 3.16.0
+# cli 3.18.0
 * --json --help --yes --version
 task:create --lang --local --no-init --no-scaffold --dir
 task:list --limit --after-id --after
@@ -22,7 +22,7 @@ run:cancel --force --grace
 vm:list --pinned --deployment-id --task-name --preset --older-than --limit --after-id --after
 vm:get
 vm:delete --force
-secret:set --stdin
+secret:set --stdin --keep-old
 secret:list
 secret:delete
 integration:add --task --dry-run --dir
@@ -56,7 +56,7 @@ key:list --user
 key:revoke
 login --name --no-browser
 logout
-whoami
+whoami --full
 quota
 usage --period --axis --vm --run --runs --vms --json
 usage:export --period --axis --vm --run --json --csv

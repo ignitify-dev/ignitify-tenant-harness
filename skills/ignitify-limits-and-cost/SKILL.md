@@ -14,14 +14,14 @@ Read `ignitify-getting-started` first. Every command here is read-only.
 
 | Question | Command |
 | :-- | :-- |
-| Which plan, and what does it allow? | `ignitify whoami` (`--json` for scripts) |
+| Which plan, and what does it allow? | `ignitify whoami --full` (`--json` for scripts) |
 | What do I hold right now against the limits? | `ignitify quota` |
 | What did I use this month, by axis? | `ignitify usage` (`--period YYYY-MM`, `--axis`, `--runs`, `--vms`) |
 | Usage per day? Credits per day? | `ignitify usage:series --days 7` |
 | The raw lines for a spreadsheet? | `ignitify usage:export --period YYYY-MM --csv` (or `--json`; name exactly one) |
 | Plan or pay as you go? Credits left? Credit notices? | `ignitify whoami` (the `tier` line reads `Pay as you go`; the Credits block), `ignitify notification:list --kind credit.empty` (see "Pay as you go (credits)") |
 
-`whoami` shows the plan name and version, then the entitlements: `max_tasks`, `max_running_vms`, `max_units`, `max_pinned_vms`, `max_warm_vms`, `max_secrets`, `max_webhooks`, `max_schedules`, the monthly allowances `max_compute_seconds_month` and `monthly_egress_bytes`, the allowed presets, the scratch ceiling, the `may_…` capability lines, and the payload and result limits (`limits.max_payload_bytes`, `limits.max_result_bytes` in `--json`).
+`whoami --full` shows the plan name and version, then the entitlements: `max_tasks`, `max_running_vms`, `max_units`, `max_pinned_vms`, `max_warm_vms`, `max_secrets`, `max_webhooks`, `max_schedules`, the monthly allowances `max_compute_seconds_month` and `monthly_egress_bytes`, the allowed presets, the scratch ceiling, the `may_…` capability lines, and the payload and result limits (`limits.max_payload_bytes`, `limits.max_result_bytes` and `limits.max_webhook_body_bytes` in `--json`).
 
 `quota` counts what you hold now (`used / max`) and the monthly allowances with their reset time. `usage` is the ledger for a calendar month.
 
@@ -56,9 +56,10 @@ A workspace pays in one of two ways: a monthly plan, or pay as you go with credi
 | API requests per second | each request | `API 429 API request rate limit exceeded` |
 | Monthly allowances: compute (run and build seconds) and outbound traffic (egress) | at each run, and at each deploy that needs a build (compute only); egress refuses only a run that can send traffic | `Run refused — a monthly limit is reached` (`Deploy refused — …` for a deploy; a deploy that reuses an image is never refused). A scheduled slot is skipped. The period starts at the paid billing period, or monthly from sign-up; `ignitify quota` shows when it resets |
 | Presets, max `timeout_sec`, scratch (`storage_mib`) | at deploy and at run | refused, never lowered for you. A stored value the plan no longer allows (after a plan change): `409 deployment-not-bootable` at run; fix `task.yaml` and deploy again |
-| Capabilities: outbound network, secrets, `duration: long`, `cardinality: continuous`, `state: across-runs`, pins, inbound network, webhooks, retries | each can be off for a plan; see the `may_…` lines of `ignitify whoami` | `API 403` or a refusal at deploy |
+| Capabilities: outbound network, secrets, `duration: long`, `cardinality: continuous`, `state: across-runs`, pins, inbound network, webhooks, retries | each can be off for a plan; see the `may_…` lines of `ignitify whoami --full` | `API 403` or a refusal at deploy |
 | Credits (pay as you go only) | at each run, and at each deploy that needs a build | `402` with `[credit-exhausted]` or `[no-credit-yet]`. No wait frees it; only a purchase of credits does. See "Pay as you go (credits)" |
 | Payload and result size (same on every plan) | per run | payload: refused before the run; result: the run fails |
+| Body of a webhook call: 64 KiB (same on every plan) | per call | `413`, and no run starts |
 
 Details of each refusal: the `ignitify-troubleshooting` skill.
 

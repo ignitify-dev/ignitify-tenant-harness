@@ -6,7 +6,7 @@ license: Apache-2.0
 
 # CLI reference
 
-Checked against ignitify CLI 3.16.0; the harness needs 3.16.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
+Checked against ignitify CLI 3.18.0; the harness needs 3.18.0 or newer. When the installed CLI differs, `ignitify help <command>` wins.
 
 ## Rules for every command
 
@@ -35,7 +35,7 @@ Checked against ignitify CLI 3.16.0; the harness needs 3.16.0 or newer. When the
 | `--version` | `ignitify --version [--json]` | read |
 | `login` | `ignitify login [--name <label>] [--no-browser]` | user |
 | `logout` | `ignitify logout` | user |
-| `whoami` | `ignitify whoami` | read |
+| `whoami` | `ignitify whoami [--full]` (`--full`: every limit of the plan) | read |
 | `permission:list` | `ignitify permission:list [--json]` | read |
 | `quota` | `ignitify quota` | read |
 | `usage` | `ignitify usage [--period YYYY-MM] [--axis <axis>] [--vm <vm-id>] [--run <run-id>] [--runs\|--vms] [--json]` | read |
@@ -65,7 +65,7 @@ Checked against ignitify CLI 3.16.0; the harness needs 3.16.0 or newer. When the
 | `vm:get` | `ignitify vm:get <vm-id>` | read |
 | `vm:delete` | `ignitify vm:delete <vm-id> [--yes] [--force]` | user |
 | `secret:list` | `ignitify secret:list` | read |
-| `secret:set` | `ignitify secret:set <NAME> --stdin` | user |
+| `secret:set` | `ignitify secret:set <NAME> --stdin [--keep-old <time>]` | user |
 | `secret:delete` | `ignitify secret:delete <NAME> [--yes]` | user |
 | `integration:add` | `ignitify integration:add <name> --task <slug> [--yes \| --dry-run] [--dir <base-dir>]` | ask (with `--dry-run`: read) |
 | `schedule:list` | `ignitify schedule:list` | read |
